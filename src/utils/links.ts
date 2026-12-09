@@ -1,3 +1,4 @@
+import Papa from 'papaparse';
 import { encryptText } from "./crypto";
 import { ReceiverData } from "../types";
 
@@ -35,9 +36,26 @@ export function createTelegramShareLink(assignmentLink: string, message: string)
   return `https://t.me/share/url?${params.toString()}`;
 }
 
-export function generateCSV(assignments: [string, string, string][]) {
-  const csvContent = assignments
-    .map(([giver, receiver, secretUrl]) => `${giver}\t${receiver}\t${secretUrl}`)
-    .join('\n');
-  return `Giver\tReceiver\tSecret Link\n${csvContent}`;
+function generateDelimitedExport(
+  assignments: [string, string, string][],
+  delimiter: string
+): string {
+  const rows: string[][] = [
+    ['Giver', 'Receiver', 'Secret Link'],
+    ...assignments,
+  ];
+
+  return Papa.unparse(rows, {
+    delimiter,
+    newline: '\r\n',
+    escapeFormulae: /^(?:[\t\r]|\s*[=+\-@])/,
+  });
+}
+
+export function generateCSV(assignments: [string, string, string][]): string {
+  return generateDelimitedExport(assignments, ',');
+}
+
+export function generateTSV(assignments: [string, string, string][]): string {
+  return generateDelimitedExport(assignments, '\t');
 } 

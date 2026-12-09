@@ -5,7 +5,9 @@ import { encryptText } from './crypto';
 import {
   createTelegramShareLink,
   createWhatsAppShareLink,
+  generateCSV,
   generateAssignmentLink,
+  generateTSV,
 } from './links';
 
 vi.mock('./crypto', () => ({
@@ -69,5 +71,54 @@ describe('social share links', () => {
     const telegramUrl = new URL(createTelegramShareLink(assignmentLink, '  '));
 
     expect(telegramUrl.searchParams.has('text')).toBe(false);
+  });
+});
+
+describe('delimited exports', () => {
+  it('generates comma-separated CSV and quotes fields containing commas, quotes, or newlines', () => {
+    expect(generateCSV([[
+      'Alex, Jr.',
+      'Sam "Santa"',
+      'https://example.com/assignment?from=Alex,\nto=Sam',
+    ]])).toBe(
+      'Giver,Receiver,Secret Link\r\n"Alex, Jr.","Sam ""Santa""","https://example.com/assignment?from=Alex,\nto=Sam"'
+    );
+  });
+
+  it('generates tab-separated TSV and quotes fields containing tabs', () => {
+    expect(generateTSV([['Alex\tJr.', 'Sam', 'https://example.com/assignment']])).toBe(
+      'Giver\tReceiver\tSecret Link\r\n"Alex\tJr."\tSam\thttps://example.com/assignment'
+    );
+  });
+
+  it('preserves empty exports and empty fields', () => {
+    expect(generateCSV([])).toBe('Giver,Receiver,Secret Link');
+    expect(generateTSV([])).toBe('Giver\tReceiver\tSecret Link');
+    expect(generateCSV([['', '', '']])).toBe('Giver,Receiver,Secret Link\r\n,,');
+    expect(generateTSV([['', '', '']])).toBe('Giver\tReceiver\tSecret Link\r\n\t\t');
+  });
+
+  it('quotes quotes and line breaks inside TSV fields', () => {
+    expect(generateTSV([['Alex "A"', 'Sam\r\nSanta', 'https://example.com/assignment']])).toBe(
+      'Giver\tReceiver\tSecret Link\r\n"Alex ""A"""\t"Sam\r\nSanta"\thttps://example.com/assignment'
+    );
+  });
+
+  it('prefixes formula-like spreadsheet cells with an apostrophe in CSV and TSV', () => {
+    expect(generateCSV([['=1+1', '  @SUM(A1:A2)', 'https://example.com/assignment']])).toBe(
+      'Giver,Receiver,Secret Link\r\n"\'=1+1","\'  @SUM(A1:A2)",https://example.com/assignment'
+    );
+    expect(generateTSV([['\t=1+1', '+2', 'https://example.com/assignment']])).toBe(
+      'Giver\tReceiver\tSecret Link\r\n"\'\t=1+1"\t"\'+2"\thttps://example.com/assignment'
+    );
+  });
+
+  it('protects formula-like values starting with a minus or carriage return', () => {
+    expect(generateCSV([['-1+1', 'Sam', 'https://example.com/assignment']])).toBe(
+      'Giver,Receiver,Secret Link\r\n"\'-1+1",Sam,https://example.com/assignment'
+    );
+    expect(generateTSV([['\r=1+1', 'Sam', 'https://example.com/assignment']])).toBe(
+      'Giver\tReceiver\tSecret Link\r\n"\'\r=1+1"\tSam\thttps://example.com/assignment'
+    );
   });
 });

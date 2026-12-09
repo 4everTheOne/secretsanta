@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import {
+  CaretDown,
+  Check,
   ChatText,
   DownloadSimple,
   Link,
@@ -14,6 +16,7 @@ import {
   createWhatsAppShareLink,
   generateAssignmentLink,
   generateCSV,
+  generateTSV,
 } from "../utils/links";
 import { GroupRestriction, Participant, ShareMessageTemplates } from "../types";
 import { GeneratedPairs, generateGenerationHash } from "../utils/generatePairs";
@@ -38,6 +41,8 @@ interface AssignmentLinkActionsProps {
   instructions?: string;
   shareMessageTemplates: ShareMessageTemplates;
 }
+
+type ExportFormat = 'csv' | 'tsv';
 
 function AssignmentLinkActions({
   giver,
@@ -165,6 +170,12 @@ export function SecretSantaLinks({
   onGeneratePairs,
 }: SecretSantaLinksProps) {
   const { t } = useTranslation();
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>('csv');
+  const [exportError, setExportError] = useState(false);
+  const exportMenuId = useId();
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+  const exportTriggerRef = useRef<HTMLButtonElement>(null);
 
   const currentHash = generateGenerationHash(participants, groupRestrictions);
   const hasChanged = currentHash !== assignments.hash;
@@ -180,27 +191,64 @@ export function SecretSantaLinks({
     return a.giver.localeCompare(b.giver);
   });
 
-  const handleExportCSV = async () => {
-    // 1. Map to an array of promises
-    const pairingsPromises = adjustedPairings.map(async ({giver, receiver, hint}): Promise<[string, string, string]> => {
-      const secretUrl = await generateAssignmentLink(giver, receiver, hint, instructions);
-      return [giver, receiver, secretUrl];
-    });
+  useEffect(() => {
+    if (!isExportMenuOpen) {
+      return;
+    }
 
-    // 2. Wait for all promises to resolve
-    const resolvedPairings = await Promise.all(pairingsPromises);
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!exportMenuRef.current?.contains(event.target as Node)) {
+        setIsExportMenuOpen(false);
+      }
+    };
 
-    // 3. Generate and download the CSV as before
-    const csvContent = generateCSV(resolvedPairings);
-    const blob = new Blob([csvContent], { type: 'text/csv' });
-    const url = window.URL.createObjectURL(blob);
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsExportMenuOpen(false);
+        exportTriggerRef.current?.focus();
+      }
+    };
 
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'secret-santa-assignments.csv';
-    a.click();
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
 
-    window.URL.revokeObjectURL(url);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isExportMenuOpen]);
+
+  const handleExport = async (format: ExportFormat) => {
+    setExportError(false);
+
+    try {
+      const resolvedPairings = await Promise.all(
+        adjustedPairings.map(async ({giver, receiver, hint}): Promise<[string, string, string]> => {
+          const secretUrl = await generateAssignmentLink(giver, receiver, hint, instructions);
+          return [giver, receiver, secretUrl];
+        })
+      );
+      const content = format === 'csv'
+        ? generateCSV(resolvedPairings)
+        : generateTSV(resolvedPairings);
+      const mimeType = format === 'csv'
+        ? 'text/csv;charset=utf-8'
+        : 'text/tab-separated-values;charset=utf-8';
+      const blob = new Blob([content], { type: mimeType });
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+
+      anchor.href = url;
+      anchor.download = `secret-santa-assignments.${format}`;
+      anchor.click();
+
+      window.URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error(`Failed to export assignments as ${format.toUpperCase()}:`, error);
+      setExportError(true);
+    } finally {
+      setIsExportMenuOpen(false);
+    }
   };
 
   return <>
@@ -222,14 +270,6 @@ export function SecretSantaLinks({
         <p className="text-gray-600 text-balance">
           {t('links.shareInstructions')}
         </p>
-        <button
-          onClick={handleExportCSV}
-          title={t('links.exportCSV')}
-          aria-label={t('links.exportCSV')}
-          className="p-2 bg-green-500 text-white rounded hover:bg-green-600 flex flex-none items-center justify-center cursor-pointer"
-        >
-          <DownloadSimple size={20} weight="bold" aria-hidden="true" />
-        </button>
       </div>
       <div className="divide-y divide-gray-200">
         {adjustedPairings.map(({giverId, giver, receiver, hint}) => (
@@ -242,6 +282,74 @@ export function SecretSantaLinks({
             shareMessageTemplates={shareMessageTemplates}
           />
         ))}
+      </div>
+      {exportError && (
+        <p role="alert" className="mt-3 text-right text-sm text-red-600">
+          {t('links.exportError')}
+        </p>
+      )}
+      <div className="mt-4 flex justify-end">
+        <div ref={exportMenuRef} className="relative">
+          <div className="flex">
+            <button
+              type="button"
+              title={t(exportFormat === 'csv' ? 'links.exportCSV' : 'links.exportTSV')}
+              aria-label={t(exportFormat === 'csv' ? 'links.exportCSV' : 'links.exportTSV')}
+              onClick={() => void handleExport(exportFormat)}
+              className="flex cursor-pointer items-center justify-center gap-2 rounded-l bg-green-500 px-3 py-2 text-white hover:bg-green-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
+            >
+              <DownloadSimple size={20} weight="bold" aria-hidden="true" />
+              {t(exportFormat === 'csv' ? 'links.exportCSV' : 'links.exportTSV')}
+            </button>
+            <button
+              ref={exportTriggerRef}
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={isExportMenuOpen}
+              aria-controls={exportMenuId}
+              title={t('links.exportOptions')}
+              aria-label={t('links.exportOptions')}
+              onClick={() => setIsExportMenuOpen(open => !open)}
+              className="flex cursor-pointer items-center justify-center rounded-r border-l border-green-700 bg-green-500 px-2 py-2 text-white hover:bg-green-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
+            >
+              <CaretDown size={16} weight="bold" aria-hidden="true" />
+            </button>
+          </div>
+          {isExportMenuOpen && (
+            <div
+              id={exportMenuId}
+              role="menu"
+              className="absolute bottom-full right-0 z-20 mb-1 flex min-w-full flex-col rounded-lg bg-white p-1 shadow-lg"
+            >
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={exportFormat === 'csv'}
+                onClick={() => {
+                  setExportFormat('csv');
+                  setIsExportMenuOpen(false);
+                }}
+                className="flex cursor-pointer items-center gap-2 rounded px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-gray-100"
+              >
+                {exportFormat === 'csv' && <Check size={16} weight="bold" aria-hidden="true" />}
+                {t('links.exportCSV')}
+              </button>
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={exportFormat === 'tsv'}
+                onClick={() => {
+                  setExportFormat('tsv');
+                  setIsExportMenuOpen(false);
+                }}
+                className="flex cursor-pointer items-center gap-2 rounded px-3 py-2 text-left text-sm whitespace-nowrap hover:bg-gray-100"
+              >
+                {exportFormat === 'tsv' && <Check size={16} weight="bold" aria-hidden="true" />}
+                {t('links.exportTSV')}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   </>;
