@@ -3,10 +3,23 @@ export interface Rule {
   targetParticipantId: string;
 }
 
+export interface ParticipantGroup {
+  id: string;
+  name: string;
+}
+
+export interface GroupRestriction {
+  giverGroupId: string;
+  receiverGroupId: string;
+}
+
+export type ConfigurationStep = 'participants' | 'groups' | 'rules' | 'settings' | 'review' | 'share';
+
 export interface Participant {
   id: string;
   name: string;
   hint?: string;
+  groupIds?: string[];
   rules: Rule[];
 }
 

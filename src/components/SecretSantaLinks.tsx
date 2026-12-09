@@ -3,20 +3,21 @@ import { DownloadSimple } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { CopyButton } from "./CopyButton";
 import { generateAssignmentLink, generateCSV } from "../utils/links";
-import { Participant } from "../types";
+import { GroupRestriction, Participant } from "../types";
 import { GeneratedPairs, generateGenerationHash } from "../utils/generatePairs";
 
 interface SecretSantaLinksProps {
   assignments: GeneratedPairs;
   instructions?: string;
   participants: Record<string, Participant>;
+  groupRestrictions: GroupRestriction[];
   onGeneratePairs: () => void;
 }
 
-export function SecretSantaLinks({ assignments, instructions, participants, onGeneratePairs }: SecretSantaLinksProps) {
+export function SecretSantaLinks({ assignments, instructions, participants, groupRestrictions, onGeneratePairs }: SecretSantaLinksProps) {
   const { t } = useTranslation();
 
-  const currentHash = generateGenerationHash(participants);
+  const currentHash = generateGenerationHash(participants, groupRestrictions);
   const hasChanged = currentHash !== assignments.hash;
 
   const adjustedPairings = assignments.pairings.map(({giver, receiver}): [string, string, string | undefined] => [

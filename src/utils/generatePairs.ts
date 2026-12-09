@@ -1,4 +1,4 @@
-import { Participant, Rule } from "../types";
+import { GroupRestriction, Participant, Rule } from "../types";
 
 export function checkRules(rules: Rule[]): string | null {
   const mustRules = rules.filter(r => r.type === 'must');
@@ -13,8 +13,26 @@ export function checkRules(rules: Rule[]): string | null {
   return null;
 }
 
-export function generateGenerationHash(participants: Record<string, Participant>): string {
-  return JSON.stringify(Object.values(participants).map(p => ({rules: p.rules, hint: p.hint})));
+export function generateGenerationHash(
+  participants: Record<string, Participant>,
+  groupRestrictions: GroupRestriction[] = []
+): string {
+  const participantData = Object.values(participants).map(p => ({
+    id: p.id,
+    name: p.name,
+    rules: p.rules,
+    hint: p.hint,
+    ...(p.groupIds?.length ? {groupIds: p.groupIds} : {}),
+  }));
+
+  if (groupRestrictions.length === 0) {
+    return JSON.stringify(participantData);
+  }
+
+  return JSON.stringify({
+    participants: participantData,
+    groupRestrictions,
+  });
 }
 
 export type GeneratedPairs = {
@@ -25,7 +43,32 @@ export type GeneratedPairs = {
   }[];
 };
 
-export function generatePairs(participants: Record<string, Participant>): GeneratedPairs | null {
+export function isGroupPairAllowed(
+  giver: Participant,
+  receiver: Participant,
+  groupRestrictions: GroupRestriction[]
+): boolean {
+  const giverGroupIds = giver.groupIds ?? [];
+  const receiverGroupIds = receiver.groupIds ?? [];
+
+  if (giverGroupIds.length === 0 || receiverGroupIds.length === 0) {
+    return true;
+  }
+
+  return giverGroupIds.some(giverGroupId =>
+    receiverGroupIds.some(receiverGroupId =>
+      !groupRestrictions.some(restriction =>
+        restriction.giverGroupId === giverGroupId &&
+        restriction.receiverGroupId === receiverGroupId
+      )
+    )
+  );
+}
+
+export function generatePairs(
+  participants: Record<string, Participant>,
+  groupRestrictions: GroupRestriction[] = []
+): GeneratedPairs | null {
   const participantIds = Object.keys(participants);
   
   if (participantIds.length < 2) {
@@ -34,7 +77,12 @@ export function generatePairs(participants: Record<string, Participant>): Genera
 
   // Validate rules
   for (const participant of Object.values(participants)) {
-    if (checkRules(participant.rules)) {
+    if (
+      checkRules(participant.rules) ||
+      participant.rules.some(rule =>
+        rule.type === 'must' && rule.targetParticipantId === participant.id
+      )
+    ) {
       return null;
     }
   }
@@ -46,14 +94,20 @@ export function generatePairs(participants: Record<string, Participant>): Genera
     const giver = participants[giverId];
     
     // Start with all participants except self as potential receivers
-    const candidates = new Set(participantIds.filter(id => id !== giverId));
+    const candidates = new Set(participantIds.filter(id =>
+      id !== giverId &&
+      isGroupPairAllowed(giver, participants[id], groupRestrictions)
+    ));
     
     // Handle MUST rules
     const mustRule = giver.rules.find(r => r.type === 'must');
     if (mustRule) {
       // If there's a MUST rule, this is the only possible receiver
       candidates.clear();
-      candidates.add(mustRule.targetParticipantId);
+      const receiver = participants[mustRule.targetParticipantId];
+      if (receiver && isGroupPairAllowed(giver, receiver, groupRestrictions)) {
+        candidates.add(mustRule.targetParticipantId);
+      }
     } else {
       // Remove MUST NOT targets from candidates
       giver.rules
@@ -121,7 +175,7 @@ export function generatePairs(participants: Record<string, Participant>): Genera
     }));
 
     return {
-      hash: generateGenerationHash(participants),
+      hash: generateGenerationHash(participants, groupRestrictions),
       pairings
     };
   }

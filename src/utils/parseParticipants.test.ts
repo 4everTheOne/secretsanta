@@ -117,9 +117,10 @@ describe('parseParticipantsText', () => {
 
   it('should preserve existing IDs when provided', () => {
     const existingParticipants: Record<string, Participant> = {
-      'Alice': {
+      'participant-1': {
         id: 'existing-alice-id',
         name: 'Alice',
+        groupIds: ['day-24'],
         rules: []
       }
     };
@@ -135,6 +136,7 @@ describe('parseParticipantsText', () => {
 
     const alice = Object.values(result.participants).find(p => p.name === 'Alice');
     expect(alice?.id).toBe('existing-alice-id');
+    expect(alice?.groupIds).toEqual(['day-24']);
   });
 });
 
@@ -169,4 +171,4 @@ describe('formatParticipantText', () => {
       'Charlie\n'
     );
   });
-}); 
+});

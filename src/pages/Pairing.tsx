@@ -11,6 +11,7 @@ import { motion } from 'framer-motion';
 import CryptoJS from 'crypto-js';
 import { Layout } from "../components/Layout";
 import { ReceiverData } from "../types";
+import { interpolateInstructions, sanitizeInstructionHtml } from "../utils/instructions";
 
 async function loadPairing(searchParams: URLSearchParams): Promise<[string, ReceiverData]> {
   // Legacy pairings, not generated anymore; remove after 2025-01-01
@@ -47,6 +48,16 @@ export function Pairing() {
   const [error, setError] = useState<string | null>(null);
   const [assignment, setAssignment] = useState<[string, ReceiverData] | null>(null);
   const [instructions, setInstructions] = useState<string | null>(null);
+  const personalizedInstructions = instructions && assignment
+    ? interpolateInstructions(instructions, {
+      participant: assignment[0],
+      recipient: assignment[1].name,
+      giftHint: assignment[1].hint ?? '',
+    })
+    : null;
+  const safeInstructions = personalizedInstructions
+    ? sanitizeInstructionHtml(personalizedInstructions)
+    : '';
 
   useEffect(() => {
     const decryptReceiver = async () => {
@@ -103,14 +114,14 @@ export function Pairing() {
               <div className="text-8xl font-bold text-center p-6 font-dancing-script">
                 {assignment[1].name}
               </div>
-              {(instructions || assignment[1].hint) && (
+              {(safeInstructions || assignment[1].hint) && (
                 <div className="mt-6 flex p-4 bg-gray-50 rounded-lg leading-6 text-gray-600 whitespace-pre-wrap">
                   <div className="mr-4">
                     <Info size={24}/>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 [&_h2]:mb-2 [&_h2]:text-lg [&_h2]:font-bold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:mb-2 [&_p:last-child]:mb-0 [&_ul]:list-disc">
                     {assignment[1].hint && <p>{assignment[1].hint}</p>}
-                    {instructions && <p>{instructions}</p>}
+                    {safeInstructions && <div dangerouslySetInnerHTML={{ __html: safeInstructions }} />}
                   </div>
                 </div>
               )}

@@ -1,20 +1,22 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { RulesModal } from '../components/RulesModal';
 import { GeneratedPairs, generatePairs } from '../utils/generatePairs';
-import { Accordion } from '../components/Accordion';
-import { AccordionContainer } from '../components/AccordionContainer';
 import { ParticipantsList } from '../components/ParticipantsList';
-import { ParticipantsTextView } from '../components/ParticipantsTextView';
 import { SecretSantaLinks } from '../components/SecretSantaLinks';
-import { Participant, Rule } from '../types';
+import { GroupRestriction, Participant, ParticipantGroup, Rule } from '../types';
+import type { ConfigurationStep } from '../types';
 import { Link } from 'react-router-dom';
 import { PostCard } from '../components/PostCard';
 import { Trans, useTranslation } from 'react-i18next';
 import { PageTransition } from '../components/PageTransition';
-import { Code, Rows } from '@phosphor-icons/react';
-import { Settings } from '../components/Settings';
+import { ArrowLeft, ArrowRight, Code, Rows } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { Layout } from '../components/Layout';
+import { GroupsModal } from '../components/GroupsModal';
+
+const Settings = lazy(() =>
+  import('../components/Settings').then(module => ({ default: module.Settings }))
+);
 
 function migrateParticipants(value: any) {
   // The first release of the new tool used an array of participants.
@@ -81,15 +83,35 @@ export function Home() {
   const [isTextView, setIsTextView] = useState(false);
 
   const [participants, setParticipants] = useLocalStorage<Record<string, Participant>>('secretSantaParticipants', {}, migrateParticipants);
+  const [groups, setGroups] = useLocalStorage<ParticipantGroup[]>('secretSantaGroups', []);
+  const [groupRestrictions, setGroupRestrictions] = useLocalStorage<GroupRestriction[]>('secretSantaGroupRestrictions', []);
   const [assignments, setAssignments] = useLocalStorage<GeneratedPairs | null>('secretSantaAssignments', null, migrateAssignments);
   const [instructions, setInstructions] = useLocalStorage<string>('secretSantaInstructions', '');
 
+  const [configurationStep, setConfigurationStep] = useState<ConfigurationStep>('participants');
   const [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(null);
   const [isRulesModalOpen, setIsRulesModalOpen] = useState(false);
-  const [openSection, setOpenSection] = useState<'participants' | 'links' | 'settings'>('participants');
+  const [isGroupsModalOpen, setIsGroupsModalOpen] = useState(false);
+
+  const configurationStepLabels = {
+    participants: 'configuration.steps.participants',
+    groups: 'configuration.steps.groups',
+    rules: 'configuration.steps.rules',
+    settings: 'configuration.steps.settings',
+    review: 'configuration.steps.review',
+    share: 'links.title',
+  } as const;
+  const configurationSteps: ConfigurationStep[] = [
+    'participants',
+    'groups',
+    'rules',
+    'settings',
+    'review',
+    ...(assignments ? ['share' as const] : []),
+  ];
 
   const handleGeneratePairs = () => {
-    const assignments = generatePairs(participants);
+    const assignments = generatePairs(participants, groupRestrictions);
     if (assignments === null) {
       alert(Object.keys(participants).length < 2 
         ? t('errors.needMoreParticipants')
@@ -99,18 +121,34 @@ export function Home() {
     }
 
     setAssignments(assignments);
-    setOpenSection('links');
+    setConfigurationStep('share');
   };
 
-  const menuItems: React.ReactNode[] = [];
+  const handleStepChange = (step: ConfigurationStep) => {
+    if (step === 'share' && !assignments) {
+      return;
+    }
+
+    if (step !== 'participants') {
+      setIsTextView(false);
+    }
+    setConfigurationStep(step);
+  };
+
+  const changeStep = (direction: -1 | 1) => {
+    const adjacentStep = configurationSteps[configurationSteps.indexOf(configurationStep) + direction];
+    if (adjacentStep) {
+      handleStepChange(adjacentStep);
+    }
+  };
 
   const toggleViewButton = (
     <button
+      type="button"
       onClick={(e) => {
-        e.stopPropagation();
         setIsTextView(!isTextView);
       }}
-      className="p-2 text-gray-200 hover:bg-gray-700 rounded-full"
+      className="rounded-full p-2 text-gray-600 hover:bg-gray-100"
       title={t(isTextView ? 'participants.switchToFormView' : 'participants.switchToTextView')}
     >
       {isTextView ? <Rows size={20} weight={`bold`} /> : <Code size={20} weight={`bold`} />}
@@ -119,9 +157,9 @@ export function Home() {
 
   return <>
     <PageTransition>
-      <Layout menuItems={menuItems}>
-        <div className="lg:flex-[6_6_0%]">
-          <PostCard>
+      <Layout menuItems={[]} stacked>
+        <div className="mx-auto w-full max-w-4xl space-y-8">
+          <PostCard className="!rotate-0">
             <div className="space-y-4">
               <h1 className="text-xl sm:text-2xl font-bold mb-4 text-red-700">
                 {t('home.title')}
@@ -138,61 +176,106 @@ export function Home() {
               </div>
             </div>
           </PostCard>
-        </div>
 
-        <div className="lg:order-none lg:flex-[5_5_0%]">
-          <AccordionContainer>
-            <Accordion
-              title={t('participants.title')}
-              isOpen={openSection === 'participants'}
-              onToggle={() => setOpenSection('participants')}
-              action={toggleViewButton}
-            >
-              {isTextView ? (
-                <ParticipantsTextView
-                  participants={participants}
-                  onChangeParticipants={setParticipants}
-                  onGeneratePairs={handleGeneratePairs}
-                />
-              ) : (
-                <ParticipantsList
-                  participants={participants}
-                  onChangeParticipants={setParticipants}
-                  onOpenRules={(id) => {
-                    setSelectedParticipantId(id);
-                    setIsRulesModalOpen(true);
-                  }}
-                  onGeneratePairs={handleGeneratePairs}
-                />
-              )}
-            </Accordion>
+          <PostCard className="!rotate-0">
+            <nav aria-label={t('configuration.stepsLabel')} className="mb-5">
+              <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {configurationSteps.map((step, index) => (
+                  <li key={step}>
+                    <button
+                      type="button"
+                      onClick={() => handleStepChange(step)}
+                      aria-current={configurationStep === step ? 'step' : undefined}
+                      className={`flex h-full w-full items-center gap-2 rounded-lg border p-2 text-left text-xs sm:text-sm ${
+                        configurationStep === step
+                          ? 'border-blue-600 bg-blue-50 text-blue-900'
+                          : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50'
+                      }`}
+                    >
+                      <span className="flex h-6 w-6 flex-none items-center justify-center rounded-full bg-white font-semibold shadow-sm">
+                        {index + 1}
+                      </span>
+                      <span>{t(configurationStepLabels[step])}</span>
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </nav>
 
-            <Accordion
-              title={t('settings.title')}
-              isOpen={openSection === 'settings'}
-              onToggle={() => setOpenSection('settings')}
-            >
-              <Settings
-                instructions={instructions}
-                onChangeInstructions={setInstructions}
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-gray-800">
+                {t(configurationStepLabels[configurationStep])}
+              </h2>
+              {configurationStep === 'participants' && toggleViewButton}
+            </div>
+
+            {(configurationStep === 'participants'
+              || configurationStep === 'groups'
+              || configurationStep === 'rules'
+              || configurationStep === 'review') && (
+              <ParticipantsList
+                participants={participants}
+                groups={groups}
+                groupRestrictions={groupRestrictions}
+                step={configurationStep}
+                isTextView={isTextView}
+                onChangeParticipants={setParticipants}
+                onManageGroups={() => setIsGroupsModalOpen(true)}
+                onOpenRules={(id) => {
+                  setSelectedParticipantId(id);
+                  setIsRulesModalOpen(true);
+                }}
+                onGeneratePairs={handleGeneratePairs}
               />
-            </Accordion>
-
-            {assignments && (
-              <Accordion
-                title={t('links.title')}
-                isOpen={openSection === 'links'}
-                onToggle={() => setOpenSection('links')}
-              >
-                <SecretSantaLinks
-                  assignments={assignments}
-                  instructions={instructions}
-                  participants={participants}
-                  onGeneratePairs={handleGeneratePairs}
-                />
-              </Accordion>
             )}
-          </AccordionContainer>
+
+            {configurationStep === 'settings' && (
+              <Suspense fallback={
+                <div role="status" className="min-h-48 animate-pulse rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
+                  {t('settings.editorLoading')}
+                </div>
+              }>
+                <Settings
+                  instructions={instructions}
+                  onChangeInstructions={setInstructions}
+                />
+              </Suspense>
+            )}
+
+            {configurationStep === 'share' && assignments && (
+              <SecretSantaLinks
+                assignments={assignments}
+                instructions={instructions}
+                participants={participants}
+                groupRestrictions={groupRestrictions}
+                onGeneratePairs={handleGeneratePairs}
+              />
+            )}
+
+            <div className="mt-5 flex justify-between gap-2">
+              {configurationSteps.indexOf(configurationStep) > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => changeStep(-1)}
+                  className="flex items-center gap-2 rounded px-3 py-2 text-gray-600 hover:bg-gray-100"
+                >
+                  <ArrowLeft size={18} />
+                  {t('configuration.back')}
+                </button>
+              ) : <span />}
+
+              {configurationStep !== 'review' && configurationStep !== 'share' && (
+                <button
+                  type="button"
+                  onClick={() => changeStep(1)}
+                  className="flex items-center gap-2 rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700"
+                >
+                  {t('configuration.continue')}
+                  <ArrowRight size={18} />
+                </button>
+              )}
+            </div>
+          </PostCard>
         </div>
       </Layout>
     </PageTransition>
@@ -202,6 +285,18 @@ export function Home() {
         onClose={() => setIsRulesModalOpen(false)}
         participants={participants}
         participantId={selectedParticipantId}
+        onChangeParticipants={setParticipants}
+      />
+    )}
+    {isGroupsModalOpen && (
+      <GroupsModal
+        isOpen={isGroupsModalOpen}
+        onClose={() => setIsGroupsModalOpen(false)}
+        groups={groups}
+        onChangeGroups={setGroups}
+        groupRestrictions={groupRestrictions}
+        onChangeGroupRestrictions={setGroupRestrictions}
+        participants={participants}
         onChangeParticipants={setParticipants}
       />
     )}

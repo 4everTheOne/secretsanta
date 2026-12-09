@@ -39,6 +39,9 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
   const lines = input.split('\n').map(line => line.trim());
   const result: Record<string, Participant> = {};
   const nameToId: Record<string, string> = {};
+  const existingParticipantByName = new Map(
+    Object.values(existingParticipants ?? {}).map(participant => [participant.name, participant])
+  );
 
   const parsedLines: {
     line: number,
@@ -101,9 +104,16 @@ export function parseParticipantsText(input: string, existingParticipants?: Reco
       };
     }
 
-    const id = existingParticipants?.[name]?.id ?? crypto.randomUUID();
+    const existingParticipant = existingParticipantByName.get(name);
+    const id = existingParticipant?.id ?? crypto.randomUUID();
     nameToId[name] = id;
-    result[id] = { id, name, hint, rules: [] };
+    result[id] = {
+      id,
+      name,
+      hint,
+      groupIds: existingParticipant?.groupIds,
+      rules: [],
+    };
   }
 
   // Second pass: process rules

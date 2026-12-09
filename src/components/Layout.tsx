@@ -5,13 +5,14 @@ import { SideMenu } from "./SideMenu";
 export type LayoutProps = {
   menuItems: React.ReactNode[];
   children: React.ReactNode;
+  stacked?: boolean;
 };
 
-export function Layout({ menuItems, children }: LayoutProps) {
+export function Layout({ menuItems, children, stacked = false }: LayoutProps) {
   const { t } = useTranslation();
 
   return (
-    <div className="min-h-screen flex lg:items-center justify-center p-4 lg:overflow-hidden">
+    <div className={`min-h-screen flex justify-center p-4 ${stacked ? 'items-start' : 'lg:items-center lg:overflow-hidden'}`}>
       <div className="container mx-auto max-w-5xl">
         <SideMenu>
           {menuItems}
@@ -32,7 +33,7 @@ export function Layout({ menuItems, children }: LayoutProps) {
           </span>
         </a>
 
-        <div className="my-12 md:my-16 flex flex-col justify-around lg:flex-row gap-12 md:gap-16">
+        <div className={`my-12 md:my-16 flex flex-col ${stacked ? 'gap-8' : 'justify-around gap-12 md:gap-16 lg:flex-row'}`}>
           {children}
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
-import { GeneratedPairs, generatePairs } from './generatePairs';
-import { Participant, Rule } from '../types';
+import { GeneratedPairs, generateGenerationHash, generatePairs, isGroupPairAllowed } from './generatePairs';
+import { GroupRestriction, Participant, Rule } from '../types';
 import { parseParticipantsText, ParseSuccess } from './parseParticipants';
 
 describe('generatePairs', () => {
@@ -67,6 +67,121 @@ describe('generatePairs', () => {
     );
   });
 
+  it('blocks pairings when every group combination is restricted', () => {
+    const participants: Record<string, Participant> = {
+      Alex: { id: 'Alex', name: 'Alex', groupIds: ['day-24'], rules: [] },
+      Sam: { id: 'Sam', name: 'Sam', groupIds: ['day-25'], rules: [] },
+    };
+    const restrictions: GroupRestriction[] = [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+      { giverGroupId: 'day-25', receiverGroupId: 'day-24' },
+    ];
+
+    expect(generatePairs(participants, restrictions)).toBeNull();
+  });
+
+  it('allows a pairing when at least one group combination is permitted', () => {
+    const giver: Participant = {
+      id: 'Alex',
+      name: 'Alex',
+      groupIds: ['day-24', 'day-25'],
+      rules: [],
+    };
+    const receiver: Participant = {
+      id: 'Sam',
+      name: 'Sam',
+      groupIds: ['day-24'],
+      rules: [],
+    };
+    const restrictions: GroupRestriction[] = [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+      { giverGroupId: 'day-25', receiverGroupId: 'day-24' },
+    ];
+
+    expect(isGroupPairAllowed(giver, receiver, restrictions)).toBe(true);
+    expect(isGroupPairAllowed(receiver, giver, restrictions)).toBe(true);
+    expect(generatePairs({ [giver.id]: giver, [receiver.id]: receiver }, restrictions)).not.toBeNull();
+  });
+
+  it('applies group restrictions directionally and leaves ungrouped participants unrestricted', () => {
+    const day24: Participant = {
+      id: 'day24',
+      name: 'Day 24',
+      groupIds: ['day-24'],
+      rules: [],
+    };
+    const day25: Participant = {
+      id: 'day25',
+      name: 'Day 25',
+      groupIds: ['day-25'],
+      rules: [],
+    };
+    const ungrouped: Participant = { id: 'ungrouped', name: 'Ungrouped', rules: [] };
+    const restrictions: GroupRestriction[] = [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+    ];
+
+    expect(isGroupPairAllowed(day24, day25, restrictions)).toBe(false);
+    expect(isGroupPairAllowed(day25, day24, restrictions)).toBe(true);
+    expect(isGroupPairAllowed(day24, ungrouped, restrictions)).toBe(true);
+    expect(isGroupPairAllowed(ungrouped, day25, restrictions)).toBe(true);
+  });
+
+  it('does not generate a pairing blocked by a directional group restriction', () => {
+    const participants: Record<string, Participant> = {
+      day24: { id: 'day24', name: 'Day 24', groupIds: ['day-24'], rules: [] },
+      day25: { id: 'day25', name: 'Day 25', groupIds: ['day-25'], rules: [] },
+      ungrouped: { id: 'ungrouped', name: 'Ungrouped', rules: [] },
+    };
+    const result = generatePairs(participants, [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+    ]);
+
+    expect(result).not.toBeNull();
+    expect(result?.pairings).not.toContainEqual({
+      giver: { id: 'day24', name: 'Day 24' },
+      receiver: { id: 'day25', name: 'Day 25' },
+    });
+  });
+
+  it('includes participant identity, group membership, and restrictions in the generated-pair hash', () => {
+    const participants: Record<string, Participant> = {
+      Alex: { id: 'Alex', name: 'Alex', rules: [] },
+      Sam: { id: 'Sam', name: 'Sam', rules: [] },
+    };
+    const originalHash = generateGenerationHash(participants);
+    const replacements: Record<string, Participant> = {
+      Jordan: { id: 'Jordan', name: 'Jordan', rules: [] },
+      Taylor: { id: 'Taylor', name: 'Taylor', rules: [] },
+    };
+    const renamedParticipants = {
+      ...participants,
+      Alex: { ...participants.Alex, name: 'Alicia' },
+    };
+    participants.Alex.groupIds = ['day-24'];
+
+    expect(generateGenerationHash(replacements)).not.toBe(originalHash);
+    expect(generateGenerationHash(renamedParticipants)).not.toBe(originalHash);
+    expect(generateGenerationHash(participants)).not.toBe(originalHash);
+    expect(generateGenerationHash(participants, [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+    ])).not.toBe(generateGenerationHash(participants));
+  });
+
+  it('rejects a Must rule that targets the giver themself', () => {
+    const participants: Record<string, Participant> = {
+      Alex: {
+        id: 'Alex',
+        name: 'Alex',
+        rules: [{ type: 'must', targetParticipantId: 'Alex' }],
+      },
+      Sam: { id: 'Sam', name: 'Sam', rules: [] },
+      Jordan: { id: 'Jordan', name: 'Jordan', rules: [] },
+    };
+
+    expect(generatePairs(participants)).toBeNull();
+  });
+
   it('should always return valid pairings or null', () => {
     fc.assert(
       fc.property(participantsArb, (participants) => {
@@ -105,14 +220,9 @@ describe('generatePairs', () => {
           });
         });
 
-        // No self-assignments unless required by MUST rule
+        // No self-assignments
         result.pairings.forEach(({giver, receiver}) => {
-          if (giver.id === receiver.id) {
-            const selfAssignmentRequired = participants[giver.id].rules.some(
-              (r: Rule) => r.type === 'must' && r.targetParticipantId === giver.id
-            );
-            expect(selfAssignmentRequired).toBe(true);
-          }
+          expect(giver.id).not.toBe(receiver.id);
         });
       })
     );
