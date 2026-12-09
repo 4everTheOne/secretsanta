@@ -1,3 +1,5 @@
+import type { SupportedLanguage } from './i18n/config';
+
 export interface Rule {
   type: 'must' | 'mustNot';
   targetParticipantId: string;
@@ -14,6 +16,8 @@ export interface GroupRestriction {
 }
 
 export type ConfigurationStep = 'participants' | 'groups' | 'rules' | 'settings' | 'review' | 'share';
+
+export type ShareMessageTemplates = Record<SupportedLanguage, string>;
 
 export interface Participant {
   id: string;

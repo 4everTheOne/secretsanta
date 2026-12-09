@@ -15,7 +15,8 @@ const resources = {
   pt: { translation: pt },
 } satisfies Record<string, { translation: Translations }>;
 
-export const SUPPORTED_LANGUAGES = Object.keys(resources);
+export type SupportedLanguage = keyof typeof resources;
+export const SUPPORTED_LANGUAGES = Object.keys(resources) as SupportedLanguage[];
 
 i18n
   .use(LanguageDetector)

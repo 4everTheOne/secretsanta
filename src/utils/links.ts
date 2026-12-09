@@ -22,6 +22,19 @@ export async function generateAssignmentLink(giver: string, receiver: string, re
   return `${baseUrl}/#/pairing?${params.toString()}`;
 }
 
+export function createWhatsAppShareLink(message: string): string {
+  const params = new URLSearchParams({ text: message });
+  return `https://wa.me/?${params.toString()}`;
+}
+
+export function createTelegramShareLink(assignmentLink: string, message: string): string {
+  const params = new URLSearchParams({ url: assignmentLink });
+  if (message.trim()) {
+    params.set('text', message);
+  }
+  return `https://t.me/share/url?${params.toString()}`;
+}
+
 export function generateCSV(assignments: [string, string, string][]) {
   const csvContent = assignments
     .map(([giver, receiver, secretUrl]) => `${giver}\t${receiver}\t${secretUrl}`)

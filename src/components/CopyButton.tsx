@@ -5,10 +5,18 @@ import { useState } from "react";
 interface CopyButtonProps {
   textToCopy: string | (() => Promise<string>);
   className?: string;
+  label?: string;
+  icon?: React.ReactNode;
   children?: React.ReactNode;
 }
 
-export function CopyButton({ textToCopy, className = "", children }: CopyButtonProps) {
+export function CopyButton({
+  textToCopy,
+  className = "",
+  label,
+  icon,
+  children,
+}: CopyButtonProps) {
   const [isCopied, setIsCopied] = useState(false);
 
   const handleCopy = async () => {
@@ -34,7 +42,9 @@ export function CopyButton({ textToCopy, className = "", children }: CopyButtonP
   return (
     <button
       onClick={handleCopy}
-      className={`${className} relative`}
+      className={`${className} relative cursor-pointer`}
+      title={label ? (isCopied ? t('links.linkCopied') : label) : undefined}
+      aria-label={label ? (isCopied ? t('links.linkCopied') : label) : undefined}
     >
       <span className={`
         absolute inset-0 flex items-center justify-center gap-2
@@ -42,7 +52,7 @@ export function CopyButton({ textToCopy, className = "", children }: CopyButtonP
         ${isCopied ? 'opacity-100 transform translate-y-0' : 'opacity-0 transform -translate-y-2'}
       `}>
         <Check size={20} weight="bold" />
-        {t('links.linkCopied')}
+        <span className="sr-only">{t('links.linkCopied')}</span>
       </span>
       
       <span className={`
@@ -50,7 +60,7 @@ export function CopyButton({ textToCopy, className = "", children }: CopyButtonP
         transition-all duration-300
         ${isCopied ? 'opacity-0 transform translate-y-2' : 'opacity-100 transform translate-y-0'}
       `}>
-        <Copy size={20} weight="bold" />
+        {icon ?? <Copy size={20} weight="bold" />}
         {children}
       </span>
     </button>

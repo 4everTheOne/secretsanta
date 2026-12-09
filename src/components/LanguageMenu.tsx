@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as Flags from 'country-flag-icons/react/3x2';
 import { SUPPORTED_LANGUAGES } from '../i18n/config';
@@ -11,12 +11,22 @@ function Flag({className, code}: {className?: string, code: string}) {
   return <FlagComponent className={className} />;
 }
 
-export function LanguageMenu() {
+interface LanguageMenuProps {
+  selectedLanguage?: string;
+  onSelectLanguage?: (language: string) => void;
+}
+
+export function LanguageMenu({
+  selectedLanguage,
+  onSelectLanguage,
+}: LanguageMenuProps) {
   const { i18n, t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const currentLanguage = i18n.resolvedLanguage?.split('-')[0] ?? i18n.language;
+  const menuId = useId();
+  const currentLanguage = (selectedLanguage ?? i18n.resolvedLanguage ?? i18n.language).split('-')[0];
+  const currentLanguageName = t('language.name', { lng: currentLanguage });
 
   useEffect(() => {
     if (!isOpen) {
@@ -46,7 +56,11 @@ export function LanguageMenu() {
   }, [isOpen]);
 
   const selectLanguage = (language: string) => {
-    void i18n.changeLanguage(language);
+    if (onSelectLanguage) {
+      onSelectLanguage(language);
+    } else {
+      void i18n.changeLanguage(language);
+    }
     setIsOpen(false);
   };
 
@@ -57,21 +71,21 @@ export function LanguageMenu() {
         type="button"
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        aria-controls="language-menu"
-        className="flex bg-white/60 hover:bg-white transition-colors rounded shadow px-2 py-1 cursor-pointer items-center"
+        aria-controls={menuId}
+        className="flex cursor-pointer items-center rounded bg-white/60 px-2 py-1 shadow transition-colors hover:bg-white"
         onClick={() => setIsOpen((open) => !open)}
       >
-        <div className="flex items-center justify-center w-6 mr-2 text-center">
+        <div className="mr-2 flex w-6 items-center justify-center text-center">
           <Flag className="h-3" code={currentLanguage} />
         </div>
-        <div>{t('language.name', {lng: currentLanguage})}</div>
+        <div>{currentLanguageName}</div>
       </button>
 
       {isOpen && (
         <div
-          id="language-menu"
+          id={menuId}
           role="menu"
-          className="absolute left-0 mt-1 flex flex-col space-y-1 min-w-full rounded-lg p-1 bg-white/95 shadow-lg"
+          className="absolute left-0 z-20 mt-1 flex min-w-full flex-col space-y-1 rounded-lg bg-white/95 p-1 shadow-lg"
         >
           {SUPPORTED_LANGUAGES.map((language) => {
             const isActive = language === currentLanguage;

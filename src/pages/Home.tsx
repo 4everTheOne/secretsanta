@@ -3,7 +3,7 @@ import { RulesModal } from '../components/RulesModal';
 import { GeneratedPairs, generatePairs } from '../utils/generatePairs';
 import { ParticipantsList } from '../components/ParticipantsList';
 import { SecretSantaLinks } from '../components/SecretSantaLinks';
-import { GroupRestriction, Participant, ParticipantGroup, Rule } from '../types';
+import { GroupRestriction, Participant, ParticipantGroup, Rule, ShareMessageTemplates } from '../types';
 import type { ConfigurationStep } from '../types';
 import { Link } from 'react-router-dom';
 import { PostCard } from '../components/PostCard';
@@ -13,6 +13,10 @@ import { ArrowLeft, ArrowRight, Code, Rows } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { Layout } from '../components/Layout';
 import { GroupsModal } from '../components/GroupsModal';
+import {
+  DEFAULT_SHARE_MESSAGE_TEMPLATES,
+  migrateShareMessageTemplates,
+} from '../utils/shareMessages';
 
 const Settings = lazy(() =>
   import('../components/Settings').then(module => ({ default: module.Settings }))
@@ -87,6 +91,11 @@ export function Home() {
   const [groupRestrictions, setGroupRestrictions] = useLocalStorage<GroupRestriction[]>('secretSantaGroupRestrictions', []);
   const [assignments, setAssignments] = useLocalStorage<GeneratedPairs | null>('secretSantaAssignments', null, migrateAssignments);
   const [instructions, setInstructions] = useLocalStorage<string>('secretSantaInstructions', '');
+  const [shareMessageTemplates, setShareMessageTemplates] = useLocalStorage<ShareMessageTemplates>(
+    'secretSantaShareMessageTemplates',
+    DEFAULT_SHARE_MESSAGE_TEMPLATES,
+    migrateShareMessageTemplates
+  );
 
   const [configurationStep, setConfigurationStep] = useState<ConfigurationStep>('participants');
   const [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(null);
@@ -238,6 +247,8 @@ export function Home() {
                 <Settings
                   instructions={instructions}
                   onChangeInstructions={setInstructions}
+                  shareMessageTemplates={shareMessageTemplates}
+                  onChangeShareMessageTemplates={setShareMessageTemplates}
                 />
               </Suspense>
             )}
@@ -248,6 +259,7 @@ export function Home() {
                 instructions={instructions}
                 participants={participants}
                 groupRestrictions={groupRestrictions}
+                shareMessageTemplates={shareMessageTemplates}
                 onGeneratePairs={handleGeneratePairs}
               />
             )}
