@@ -2,14 +2,19 @@
 
 <img align="right" height="160" src="https://user-images.githubusercontent.com/1037931/87014534-92e21280-c1cc-11ea-9675-5f2c0f3c287f.png"/>
 
-Check it live on [mael.dev/secretsanta/](https://mael.dev/secretsanta/) 🎄
+This fork is maintained at [4everTheOne/secretsanta](https://github.com/4everTheOne/secretsanta) 🎄
 
-Should you appreciate this tool so much that you'd like to thank me, you can either drop a friendly note in this repository's issues, or be a [one-time sponsor](https://github.com/sponsors/arcanis?frequency=one-time&sponsor=arcanis). Either would make my day 😊
+Should you appreciate this tool, you can drop a friendly note in this repository's issues or support [4everTheOne on GitHub Sponsors](https://github.com/sponsors/4everTheOne).
+
+## Credits
+
+Forked from [arcanis/secretsanta](https://github.com/arcanis/secretsanta). The original project was created by Maël Nison.
 
 <br/>
 
 ## License (MIT)
 
+> **Copyright © 2026 4everTheOne**
 > **Copyright © 2015 Maël Nison**
 >
 > Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
