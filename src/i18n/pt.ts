@@ -44,7 +44,7 @@ export const pt = {
       },
     },
     secretGift: {
-      name: "Presente Secreto",
+      name: "Amigo Secreto",
       description: "Um estilo colorido para trocas de presentes durante todo o ano.",
       shareMessageTemplate: "Olá, {{participant}}! A tua atribuição do Amigo Secreto está pronta: {{link}}",
       home: {

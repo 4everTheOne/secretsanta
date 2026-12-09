@@ -44,7 +44,7 @@ export const es = {
             },
         },
         secretGift: {
-            name: "Regalo Secreto",
+            name: "Amigo Invisible",
             description: "Un estilo colorido para intercambios durante todo el año.",
             shareMessageTemplate: "¡Hola, {{participant}}! Tu asignación de Amigo Invisible está lista: {{link}}",
             home: {
