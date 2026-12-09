@@ -2,7 +2,7 @@
 
 <img align="right" height="160" src="https://user-images.githubusercontent.com/1037931/87014534-92e21280-c1cc-11ea-9675-5f2c0f3c287f.png"/>
 
-This fork is maintained at [4everTheOne/secretsanta](https://github.com/4everTheOne/secretsanta) 🎄
+Check it live at [https://4evertheone.github.io/secretsanta](https://4evertheone.github.io/secretsanta) 🎄
 
 Should you appreciate this tool, you can drop a friendly note in this repository's issues or support [4everTheOne on GitHub Sponsors](https://github.com/sponsors/4everTheOne).
 
