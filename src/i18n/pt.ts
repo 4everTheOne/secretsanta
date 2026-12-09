@@ -19,20 +19,52 @@ export const pt = {
   home: {
     vanity: "Projeto iniciado no inverno de 2015 por Maël",
     sponsor: "Apoie-me no GitHub",
-    title: "Planificador de Pai Natal Secreto",
-    explanation: [
-      "Bem-vindo! Esta ferramenta vai ajudá-lo a organizar as suas trocas de presentes de Natal. Basta criar a lista com todos os participantes e nós atribuiremos os pares aleatoriamente de acordo com as regras que definir.",
-      "Receberá um link exclusivo para cada participante, o qual terá de partilhar por sua conta (via e-mail, Slack, etc.). [<exampleLink>Link de exemplo</exampleLink>]",
-      "Sem contas, sem e-mails, sem complicações, e tudo alojado no <githubLink>GitHub Pages</githubLink> sem backend!",
-    ].map(line => `<p>${line}</p>`).join(''),
     exampleLink: "Link de exemplo",
   },
+  themeSelector: {
+    label: "Alterar tema",
+  },
+  themes: {
+    secretSanta: {
+      name: "Pai Natal Secreto",
+      description: "Um estilo festivo para a época natalícia.",
+      shareMessageTemplate: "Olá, {{participant}}! A tua atribuição do Pai Natal Secreto está pronta: {{link}}",
+      home: {
+        title: "Planificador de Pai Natal Secreto",
+        explanation: [
+          "Bem-vindo! Esta ferramenta vai ajudá-lo a organizar as suas trocas de presentes de Natal. Basta criar a lista com todos os participantes e nós atribuiremos os pares aleatoriamente de acordo com as regras que definir.",
+          "Receberá um link exclusivo para cada participante, o qual terá de partilhar por sua conta (via e-mail, Slack, etc.). [<exampleLink>Link de exemplo</exampleLink>]",
+          "Sem contas, sem e-mails, sem complicações, e tudo alojado no <githubLink>GitHub Pages</githubLink> sem backend!",
+        ].map(line => `<p>${line}</p>`).join(''),
+      },
+      pairing: {
+        title: "A sua atribuição do Pai Natal Secreto",
+        assignment: "Bem-vindo(a), <name/>! Foi escolhido(a) para oferecer um presente a:",
+        start: "Iniciar um Pai Natal Secreto!",
+      },
+    },
+    secretGift: {
+      name: "Presente Secreto",
+      description: "Um estilo colorido para trocas de presentes durante todo o ano.",
+      shareMessageTemplate: "Olá, {{participant}}! A tua atribuição do Amigo Secreto está pronta: {{link}}",
+      home: {
+        title: "Organizador de Amigo Secreto",
+        explanation: [
+          "Bem-vindo! Esta ferramenta ajuda a organizar uma troca de presentes para qualquer ocasião. Adicione todos os participantes e atribuiremos os pares aleatoriamente, de acordo com as regras definidas.",
+          "Receberá um link exclusivo para cada participante, que terá de partilhar por sua conta (via e-mail, Slack, etc.). [<exampleLink>Link de exemplo</exampleLink>]",
+          "Sem contas, sem e-mails, sem complicações: tudo alojado no <githubLink>GitHub Pages</githubLink>, sem backend!",
+        ].map(line => `<p>${line}</p>`).join(''),
+      },
+      pairing: {
+        title: "A sua atribuição do Amigo Secreto",
+        assignment: "Bem-vindo(a), <name/>! Foi escolhido(a) para oferecer um presente a:",
+        start: "Organizar um Amigo Secreto",
+      },
+    },
+  },
   pairing: {
-    title: "A sua atribuição do Pai Natal Secreto",
-    assignment: "Bem-vindo(a), <name/>! Foi escolhido(a) para oferecer um presente a:",
     loading: "A carregar...",
     error: "Falha ao desencriptar a mensagem. O link pode ser inválido.",
-    startYourOwn: "Iniciar um Pai Natal Secreto!"
   },
   participants: {
     generationWarning: "Importante: Qualquer alteração feita na lista de participantes ou nas definições exigirá a criação de novos pares. Os links existentes não serão modificados retroativamente.",
@@ -152,7 +184,6 @@ export const pt = {
     copyShareMessage: "Copiar mensagem",
     messageLanguage: "Idioma da mensagem",
     shareOptions: "Opções de partilha",
-    defaultShareMessageTemplate: "Olá, {{participant}}! A tua atribuição do Amigo Secreto está pronta: {{link}}",
     linkCopied: "Adicionado à área de transferência!",
     for: "para"
   },

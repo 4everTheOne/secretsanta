@@ -10,8 +10,9 @@ import { ArrowLeft, Info } from '@phosphor-icons/react';
 import { motion } from 'framer-motion';
 import CryptoJS from 'crypto-js';
 import { Layout } from "../components/Layout";
-import { ReceiverData } from "../types";
+import { EventTheme, isEventTheme, ReceiverData } from "../types";
 import { interpolateInstructions, sanitizeInstructionHtml } from "../utils/instructions";
+import { EVENT_THEMES } from "../themes";
 
 async function loadPairing(searchParams: URLSearchParams): Promise<[string, ReceiverData]> {
   // Legacy pairings, not generated anymore; remove after 2025-01-01
@@ -44,6 +45,9 @@ async function loadPairing(searchParams: URLSearchParams): Promise<[string, Rece
 export function Pairing() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
+  const requestedTheme = searchParams.get('theme');
+  const theme: EventTheme = isEventTheme(requestedTheme) ? requestedTheme : 'secret-santa';
+  const themeTranslationKey = EVENT_THEMES[theme].translationKey;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [assignment, setAssignment] = useState<[string, ReceiverData] | null>(null);
@@ -85,12 +89,12 @@ export function Pairing() {
 
   const menuItems = [
     <MenuItem key={`back`} to="/" icon={<ArrowLeft weight={`bold`}/>}>
-      {t('pairing.startYourOwn')}
+      {t(`themes.${themeTranslationKey}.pairing.start`)}
     </MenuItem>
   ];
 
   return (
-    <Layout menuItems={menuItems}>
+    <Layout menuItems={menuItems} theme={theme}>
       <div>
         {!loading && assignment && (
           <motion.div
@@ -99,13 +103,13 @@ export function Pairing() {
             exit={{ opacity: 0 }}
             transition={{ ease: `easeIn`, duration: .6 }}
           >
-            <PostCard>
-              <h1 className="text-3xl font-bold mb-6 text-center text-red-700">
-                {t('pairing.title')}
+            <PostCard theme={theme}>
+              <h1 className="theme-heading text-3xl font-bold mb-6 text-center text-red-700">
+                {t(`themes.${themeTranslationKey}.pairing.title`)}
               </h1>
               <p className="mb-6 text-center text-gray-600">
                 <Trans
-                  i18nKey="pairing.assignment"
+                  i18nKey={`themes.${themeTranslationKey}.pairing.assignment`}
                   components={{
                     name: <span className="font-semibold">{assignment![0]}</span>
                   }}

@@ -4,6 +4,7 @@ import {
   getShareMessageLanguage,
   migrateShareMessageTemplates,
   renderShareMessage,
+  updateDefaultShareMessageTemplates,
 } from './shareMessages';
 
 describe('share message templates', () => {
@@ -38,6 +39,22 @@ describe('share message templates', () => {
     expect(templates.pt).toBe(DEFAULT_SHARE_MESSAGE_TEMPLATES.pt);
     expect(templates.es).toBe(DEFAULT_SHARE_MESSAGE_TEMPLATES.es);
     expect(templates.fr).toBe(DEFAULT_SHARE_MESSAGE_TEMPLATES.fr);
+  });
+
+  it('updates untouched defaults when changing themes while preserving customized languages', () => {
+    const updated = updateDefaultShareMessageTemplates(
+      {
+        ...DEFAULT_SHARE_MESSAGE_TEMPLATES,
+        pt: 'Mensagem personalizada: {{link}}',
+      },
+      'secret-santa',
+      'secret-gift'
+    );
+
+    expect(updated.en).toContain('gift exchange');
+    expect(updated.pt).toBe('Mensagem personalizada: {{link}}');
+    expect(updated.es).toContain('Amigo Invisible');
+    expect(updated.fr).toContain('échange de cadeaux');
   });
 
   it('maps regional language codes to supported templates and falls back to English', () => {

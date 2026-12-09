@@ -17,6 +17,11 @@ export interface GroupRestriction {
 
 export type ConfigurationStep = 'participants' | 'groups' | 'rules' | 'settings' | 'review' | 'share';
 
+export type EventTheme = 'secret-santa' | 'secret-gift';
+
+export const isEventTheme = (value: unknown): value is EventTheme =>
+  value === 'secret-santa' || value === 'secret-gift';
+
 export type ShareMessageTemplates = Record<SupportedLanguage, string>;
 
 export interface Participant {

@@ -1,9 +1,9 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { RulesModal } from '../components/RulesModal';
 import { GeneratedPairs, generatePairs } from '../utils/generatePairs';
 import { ParticipantsList } from '../components/ParticipantsList';
 import { SecretSantaLinks } from '../components/SecretSantaLinks';
-import { GroupRestriction, Participant, ParticipantGroup, Rule, ShareMessageTemplates } from '../types';
+import { EventTheme, GroupRestriction, isEventTheme, Participant, ParticipantGroup, Rule, ShareMessageTemplates } from '../types';
 import type { ConfigurationStep } from '../types';
 import { Link } from 'react-router-dom';
 import { PostCard } from '../components/PostCard';
@@ -13,9 +13,11 @@ import { ArrowLeft, ArrowRight, Code, Rows } from '@phosphor-icons/react';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { Layout } from '../components/Layout';
 import { GroupsModal } from '../components/GroupsModal';
+import { EVENT_THEMES } from '../themes';
 import {
   DEFAULT_SHARE_MESSAGE_TEMPLATES,
   migrateShareMessageTemplates,
+  updateDefaultShareMessageTemplates,
 } from '../utils/shareMessages';
 
 const Settings = lazy(() =>
@@ -96,6 +98,25 @@ export function Home() {
     DEFAULT_SHARE_MESSAGE_TEMPLATES,
     migrateShareMessageTemplates
   );
+  const [theme, setTheme] = useLocalStorage<EventTheme>(
+    'secretSantaTheme',
+    'secret-santa',
+    value => isEventTheme(value) ? value : 'secret-santa'
+  );
+  const themeTranslationKey = EVENT_THEMES[theme].translationKey;
+
+  const handleThemeChange = (nextTheme: EventTheme) => {
+    setShareMessageTemplates(current =>
+      updateDefaultShareMessageTemplates(current, theme, nextTheme)
+    );
+    setTheme(nextTheme);
+  };
+
+  useEffect(() => {
+    setShareMessageTemplates(current =>
+      updateDefaultShareMessageTemplates(current, 'secret-santa', theme)
+    );
+  }, [theme]);
 
   const [configurationStep, setConfigurationStep] = useState<ConfigurationStep>('participants');
   const [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(null);
@@ -166,16 +187,16 @@ export function Home() {
 
   return <>
     <PageTransition>
-      <Layout menuItems={[]} stacked>
+      <Layout menuItems={[]} stacked theme={theme} onChangeTheme={handleThemeChange}>
         <div className="mx-auto w-full max-w-4xl space-y-8">
-          <PostCard className="!rotate-0">
+          <PostCard className="!rotate-0" theme={theme}>
             <div className="space-y-4">
-              <h1 className="text-xl sm:text-2xl font-bold mb-4 text-red-700">
-                {t('home.title')}
+              <h1 className="theme-heading text-xl sm:text-2xl font-bold mb-4 text-red-700">
+                {t(`themes.${themeTranslationKey}.home.title`)}
               </h1>
               <div className="space-y-4 text-gray-600">
                 <Trans
-                  i18nKey="home.explanation"
+                  i18nKey={`themes.${themeTranslationKey}.home.explanation`}
                   components={{
                     p: <p/>,
                     githubLink: <a className="text-blue-500 underline" href="https://github.com/4everTheOne/secretsanta/" target="_blank"/>,
@@ -186,7 +207,7 @@ export function Home() {
             </div>
           </PostCard>
 
-          <PostCard className="!rotate-0">
+          <PostCard className="!rotate-0" theme={theme}>
             <nav aria-label={t('configuration.stepsLabel')} className="mb-5">
               <ol className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {configurationSteps.map((step, index) => (
@@ -257,6 +278,7 @@ export function Home() {
               <SecretSantaLinks
                 assignments={assignments}
                 instructions={instructions}
+                theme={theme}
                 participants={participants}
                 groupRestrictions={groupRestrictions}
                 shareMessageTemplates={shareMessageTemplates}

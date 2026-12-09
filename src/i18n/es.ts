@@ -19,20 +19,52 @@ export const es = {
     home: {
         vanity: "El proyecto comenzó en el invierno de 2015 por Maël",
         sponsor: "Apóyame en GitHub",
-        title: "Planificador de Santa Secreto",
-        explanation: [
-            "¡Bienvenido! Esta herramienta te ayudará a organizar el intercambio de regalos para las fiestas. Simplemente enumera a todos los participantes y asignaremos los emparejamientos de manera aleatoria según las reglas que establezcas.",
-            "Recibirás un enlace único para cada participante, el cual deberás compartir tú mismo (por email, Slack, etc). [<exampleLink>Enlace de ejemplo</exampleLink>]",
-            "Sin cuentas, sin correos electrónicos, sin complicaciones, y todo alojado en <githubLink>GitHub Pages</githubLink> sin backend!",
-        ].map((line) => `<p>${line}</p>`).join(""),
         exampleLink: "Enlace de ejemplo",
     },
+    themeSelector: {
+        label: "Cambiar tema",
+    },
+    themes: {
+        secretSanta: {
+            name: "Santa Secreto",
+            description: "Un estilo festivo para las fiestas.",
+            shareMessageTemplate: "¡Hola, {{participant}}! Tu asignación de Santa Secreto está lista: {{link}}",
+            home: {
+                title: "Planificador de Santa Secreto",
+                explanation: [
+                    "¡Bienvenido! Esta herramienta te ayudará a organizar el intercambio de regalos para las fiestas. Simplemente enumera a todos los participantes y asignaremos los emparejamientos de manera aleatoria según las reglas que establezcas.",
+                    "Recibirás un enlace único para cada participante, el cual deberás compartir tú mismo (por email, Slack, etc). [<exampleLink>Enlace de ejemplo</exampleLink>]",
+                    "Sin cuentas, sin correos electrónicos, sin complicaciones, y todo alojado en <githubLink>GitHub Pages</githubLink> sin backend!",
+                ].map((line) => `<p>${line}</p>`).join(""),
+            },
+            pairing: {
+                title: "Tu asignación de Santa Secreto.",
+                assignment: "Bienvenido, <name/>! Has sido elegido para comprar un regalo para:",
+                start: "¡Iniciar un Santa Secreto!",
+            },
+        },
+        secretGift: {
+            name: "Regalo Secreto",
+            description: "Un estilo colorido para intercambios durante todo el año.",
+            shareMessageTemplate: "¡Hola, {{participant}}! Tu asignación de Amigo Invisible está lista: {{link}}",
+            home: {
+                title: "Organizador de Amigo Invisible",
+                explanation: [
+                    "¡Te damos la bienvenida! Esta herramienta te ayudará a organizar un intercambio de regalos para cualquier ocasión. Añade a los participantes y asignaremos las parejas al azar según las reglas que establezcas.",
+                    "Recibirás un enlace único para cada participante, que deberás compartir tú mismo (por email, Slack, etc.). [<exampleLink>Enlace de ejemplo</exampleLink>]",
+                    "Sin cuentas, sin correos electrónicos y sin complicaciones: todo está alojado en <githubLink>GitHub Pages</githubLink> sin backend.",
+                ].map((line) => `<p>${line}</p>`).join(""),
+            },
+            pairing: {
+                title: "Tu asignación del Amigo Invisible",
+                assignment: "¡Hola, <name/>! Te ha tocado hacer un regalo a:",
+                start: "Organizar un intercambio de regalos",
+            },
+        },
+    },
     pairing: {
-        title: "Tu asignación de Santa Secreto.",
-        assignment: "Bienvenido, <name/>! Has sido elegido para comprar un regalo para:",
         loading: "Cargando...",
         error: "No se pudo descifrar el mensaje. Es posible que el enlace sea inválido.",
-        startYourOwn: "¡Iniciar un Santa Secreto!",
     },
     participants: {
         generationWarning: "Importante: Cualquier cambio realizado en la lista de participantes o en la configuración requerirá crear nuevas parejas. Los enlaces existentes no se modificarán de forma retroactiva.", 
@@ -152,7 +184,6 @@ export const es = {
         copyShareMessage: "Copiar mensaje",
         messageLanguage: "Idioma del mensaje",
         shareOptions: "Opciones para compartir",
-        defaultShareMessageTemplate: "¡Hola, {{participant}}! Tu asignación de Amigo Invisible está lista: {{link}}",
         linkCopied: "Añadido al portapapeles!",
         for: "para",
     },

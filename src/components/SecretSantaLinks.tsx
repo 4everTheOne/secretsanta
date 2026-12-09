@@ -18,7 +18,7 @@ import {
   generateCSV,
   generateTSV,
 } from "../utils/links";
-import { GroupRestriction, Participant, ShareMessageTemplates } from "../types";
+import { EventTheme, GroupRestriction, Participant, ShareMessageTemplates } from "../types";
 import { GeneratedPairs, generateGenerationHash } from "../utils/generatePairs";
 import {
   getShareMessageLanguage,
@@ -28,6 +28,7 @@ import {
 interface SecretSantaLinksProps {
   assignments: GeneratedPairs;
   instructions?: string;
+  theme: EventTheme;
   participants: Record<string, Participant>;
   groupRestrictions: GroupRestriction[];
   shareMessageTemplates: ShareMessageTemplates;
@@ -39,6 +40,7 @@ interface AssignmentLinkActionsProps {
   receiver: string;
   hint?: string;
   instructions?: string;
+  theme: EventTheme;
   shareMessageTemplates: ShareMessageTemplates;
 }
 
@@ -49,6 +51,7 @@ function AssignmentLinkActions({
   receiver,
   hint,
   instructions,
+  theme,
   shareMessageTemplates,
 }: AssignmentLinkActionsProps) {
   const { t, i18n } = useTranslation();
@@ -63,7 +66,7 @@ function AssignmentLinkActions({
     setAssignmentLink(undefined);
     setLinkError(false);
 
-    generateAssignmentLink(giver, receiver, hint, instructions)
+    generateAssignmentLink(giver, receiver, hint, instructions, theme)
       .then(link => {
         if (isCurrent) {
           setAssignmentLink(link);
@@ -79,12 +82,12 @@ function AssignmentLinkActions({
     return () => {
       isCurrent = false;
     };
-  }, [giver, receiver, hint, instructions]);
+  }, [giver, receiver, hint, instructions, theme]);
 
   const getAssignmentLink = () =>
     assignmentLink
       ? Promise.resolve(assignmentLink)
-      : generateAssignmentLink(giver, receiver, hint, instructions);
+      : generateAssignmentLink(giver, receiver, hint, instructions, theme);
   const buildShareMessage = (link: string) => renderShareMessage(
     shareMessageTemplates[shareLanguage],
     { participant: giver, recipient: receiver, link }
@@ -164,6 +167,7 @@ function AssignmentLinkActions({
 export function SecretSantaLinks({
   assignments,
   instructions,
+  theme,
   participants,
   groupRestrictions,
   shareMessageTemplates,
@@ -224,7 +228,7 @@ export function SecretSantaLinks({
     try {
       const resolvedPairings = await Promise.all(
         adjustedPairings.map(async ({giver, receiver, hint}): Promise<[string, string, string]> => {
-          const secretUrl = await generateAssignmentLink(giver, receiver, hint, instructions);
+          const secretUrl = await generateAssignmentLink(giver, receiver, hint, instructions, theme);
           return [giver, receiver, secretUrl];
         })
       );
@@ -279,6 +283,7 @@ export function SecretSantaLinks({
             receiver={receiver}
             hint={hint}
             instructions={instructions}
+            theme={theme}
             shareMessageTemplates={shareMessageTemplates}
           />
         ))}

@@ -6,6 +6,10 @@ Check it live at [https://4evertheone.github.io/secretsanta](https://4evertheone
 
 Should you appreciate this tool, you can drop a friendly note in this repository's issues or support [4everTheOne on GitHub Sponsors](https://github.com/sponsors/4everTheOne).
 
+## Event themes
+
+Themes are registered in `src/themes/index.ts`. Each theme provides a translation namespace, page styling, and a card-decoration component. Add its localized copy under `themes.<translationKey>` in each `src/i18n` resource, and keep the shared participant and pairing flow in the common UI. Theme-specific React components and styles belong in `src/themes`.
+
 ## Credits
 
 Forked from [arcanis/secretsanta](https://github.com/arcanis/secretsanta). The original project was created by Maël Nison.

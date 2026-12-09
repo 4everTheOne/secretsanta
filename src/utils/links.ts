@@ -1,8 +1,14 @@
 import Papa from 'papaparse';
 import { encryptText } from "./crypto";
-import { ReceiverData } from "../types";
+import { EventTheme, ReceiverData } from "../types";
 
-export async function generateAssignmentLink(giver: string, receiver: string, receiverHint?: string, instructions?: string) {
+export async function generateAssignmentLink(
+  giver: string,
+  receiver: string,
+  receiverHint?: string,
+  instructions?: string,
+  theme: EventTheme = 'secret-santa'
+) {
   const baseUrl = `${window.location.origin}${window.location.pathname.replace(/\/[^/]*$/, '')}`;
   
   // If there's a hint, encrypt a JSON object
@@ -18,6 +24,9 @@ export async function generateAssignmentLink(giver: string, receiver: string, re
   
   if (instructions?.trim()) {
     params.set('info', instructions.trim());
+  }
+  if (theme === 'secret-gift') {
+    params.set('theme', theme);
   }
 
   return `${baseUrl}/#/pairing?${params.toString()}`;

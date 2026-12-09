@@ -1,20 +1,30 @@
 import { Heart } from "@phosphor-icons/react";
 import { useTranslation } from "react-i18next";
 import { SideMenu } from "./SideMenu";
+import type { EventTheme } from "../types";
+import { EVENT_THEMES } from "../themes";
 
 export type LayoutProps = {
   menuItems: React.ReactNode[];
   children: React.ReactNode;
   stacked?: boolean;
+  theme?: EventTheme;
+  onChangeTheme?: (theme: EventTheme) => void;
 };
 
-export function Layout({ menuItems, children, stacked = false }: LayoutProps) {
+export function Layout({
+  menuItems,
+  children,
+  stacked = false,
+  theme = 'secret-santa',
+  onChangeTheme,
+}: LayoutProps) {
   const { t } = useTranslation();
 
   return (
-    <div className={`min-h-screen flex justify-center p-4 ${stacked ? 'items-start' : 'lg:items-center lg:overflow-hidden'}`}>
+    <div className={`app-theme ${EVENT_THEMES[theme].pageClassName} min-h-screen flex justify-center p-4 ${stacked ? 'items-start' : 'lg:items-center lg:overflow-hidden'}`}>
       <div className="container mx-auto max-w-5xl">
-        <SideMenu>
+        <SideMenu theme={theme} onChangeTheme={onChangeTheme}>
           {menuItems}
         </SideMenu>
 

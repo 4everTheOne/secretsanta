@@ -19,20 +19,52 @@ export const en = {
   home: {
     vanity: "Project started in winter 2015 by Maël",
     sponsor: "Support me on GitHub",
-    title: "Secret Santa Planner",
-    explanation: [
-      "Welcome! This tool will help you arrange your holiday gift exchanges. Simply list all participants, and we'll randomly assign pairings according to the rules you set.",
-      "You'll receive a unique link for each participant, which you'll have to share yourself (via email, Slack, etc). [<exampleLink>Example link</exampleLink>]",
-      "No accounts, no emails, no hassle, and all hosted on <githubLink>GitHub Pages</githubLink> with no backend!",
-    ].map(line => `<p>${line}</p>`).join(''),
     exampleLink: "Example link",
   },
+  themeSelector: {
+    label: "Change theme",
+  },
+  themes: {
+    secretSanta: {
+      name: "Secret Santa",
+      description: "A festive holiday look and wording.",
+      shareMessageTemplate: "Hi {{participant}}! Your Secret Santa assignment is ready: {{link}}",
+      home: {
+        title: "Secret Santa Planner",
+        explanation: [
+          "Welcome! This tool will help you arrange your holiday gift exchanges. Simply list all participants, and we'll randomly assign pairings according to the rules you set.",
+          "You'll receive a unique link for each participant, which you'll have to share yourself (via email, Slack, etc). [<exampleLink>Example link</exampleLink>]",
+          "No accounts, no emails, no hassle, and all hosted on <githubLink>GitHub Pages</githubLink> with no backend!",
+        ].map(line => `<p>${line}</p>`).join(''),
+      },
+      pairing: {
+        title: "Your Secret Santa Assignment",
+        assignment: "Welcome, <name/>! You have been picked to get a gift for:",
+        start: "Start a Secret Santa!",
+      },
+    },
+    secretGift: {
+      name: "Secret Gift",
+      description: "A colorful, year-round gift exchange look.",
+      shareMessageTemplate: "Hi {{participant}}! Your gift exchange assignment is ready: {{link}}",
+      home: {
+        title: "Gift Exchange Planner",
+        explanation: [
+          "Welcome! This tool will help you arrange a gift exchange for any occasion. List all participants, and we'll randomly assign pairings according to the rules you set.",
+          "You'll receive a unique link for each participant, which you'll have to share yourself (via email, Slack, etc). [<exampleLink>Example link</exampleLink>]",
+          "No accounts, no emails, no hassle, and all hosted on <githubLink>GitHub Pages</githubLink> with no backend!",
+        ].map(line => `<p>${line}</p>`).join(''),
+      },
+      pairing: {
+        title: "Your Gift Exchange Assignment",
+        assignment: "Welcome, <name/>! You have been assigned to give a gift to:",
+        start: "Start a Gift Exchange",
+      },
+    },
+  },
   pairing: {
-    title: "Your Secret Santa Assignment",
-    assignment: "Welcome, <name/>! You have been picked to get a gift for:",
     loading: "Loading...",
     error: "Failed to decrypt the message. The link might be invalid.",
-    startYourOwn: "Start a Secret Santa!"
   },
   participants: {
     generationWarning: "Important: Any change made to the participant list or settings will require creating new pairings. Existing links won't be retroactively modified.", 
@@ -152,7 +184,6 @@ export const en = {
     copyShareMessage: "Copy Message",
     messageLanguage: "Message language",
     shareOptions: "Share options",
-    defaultShareMessageTemplate: "Hi {{participant}}! Your Secret Santa assignment is ready: {{link}}",
     linkCopied: "Added to clipboard!",
     for: "for"
   },

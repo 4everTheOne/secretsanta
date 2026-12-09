@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom';
 import { LanguageMenu } from './LanguageMenu';
+import type { EventTheme } from '../types';
+import { ThemeMenu } from './ThemeMenu';
 
 export function MenuItem({icon, to, onClick, children}: {icon: React.ReactNode, to?: string, onClick?: () => void, children: React.ReactNode}) {
   const contents = (
@@ -20,11 +22,22 @@ export function MenuItem({icon, to, onClick, children}: {icon: React.ReactNode, 
   return render;
 }
 
-export function SideMenu({children}: {children?: React.ReactNode}) {
+interface SideMenuProps {
+  children?: React.ReactNode;
+  theme?: EventTheme;
+  onChangeTheme?: (theme: EventTheme) => void;
+}
+
+export function SideMenu({ children, theme, onChangeTheme }: SideMenuProps) {
   return (
     <div className="lg:absolute top-4 left-4 z-50 flex flex-col items-start space-y-2">
       {children}
-      <LanguageMenu />
+      <div className="flex items-start gap-2">
+        {theme && onChangeTheme && (
+          <ThemeMenu theme={theme} onChangeTheme={onChangeTheme} />
+        )}
+        <LanguageMenu />
+      </div>
     </div>
   );
 }

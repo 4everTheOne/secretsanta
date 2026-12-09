@@ -40,7 +40,15 @@ describe('generateAssignmentLink', () => {
     const params = new URLSearchParams(link.slice(link.indexOf('?') + 1));
 
     expect(params.has('info')).toBe(false);
+    expect(params.has('theme')).toBe(false);
     expect(vi.mocked(encryptText)).toHaveBeenCalledWith('Sam');
+  });
+
+  it('includes the secret-gift theme in recipient links', async () => {
+    const link = await generateAssignmentLink('Alex', 'Sam', undefined, undefined, 'secret-gift');
+    const params = new URLSearchParams(link.slice(link.indexOf('?') + 1));
+
+    expect(params.get('theme')).toBe('secret-gift');
   });
 });
 

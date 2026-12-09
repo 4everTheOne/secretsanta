@@ -3,14 +3,37 @@ import { es } from '../i18n/es';
 import { fr } from '../i18n/fr';
 import { pt } from '../i18n/pt';
 import { SUPPORTED_LANGUAGES, type SupportedLanguage } from '../i18n/config';
-import type { ShareMessageTemplates } from '../types';
+import type { EventTheme, ShareMessageTemplates } from '../types';
+import { EVENT_THEMES } from '../themes';
 
-export const DEFAULT_SHARE_MESSAGE_TEMPLATES: ShareMessageTemplates = {
-  en: en.links.defaultShareMessageTemplate,
-  pt: pt.links.defaultShareMessageTemplate,
-  es: es.links.defaultShareMessageTemplate,
-  fr: fr.links.defaultShareMessageTemplate,
-};
+export function getDefaultShareMessageTemplates(theme: EventTheme): ShareMessageTemplates {
+  const translationKey = EVENT_THEMES[theme].translationKey;
+
+  return {
+    en: en.themes[translationKey].shareMessageTemplate,
+    pt: pt.themes[translationKey].shareMessageTemplate,
+    es: es.themes[translationKey].shareMessageTemplate,
+    fr: fr.themes[translationKey].shareMessageTemplate,
+  };
+}
+
+export function updateDefaultShareMessageTemplates(
+  templates: ShareMessageTemplates,
+  previousTheme: EventTheme,
+  nextTheme: EventTheme
+): ShareMessageTemplates {
+  const previousDefaults = getDefaultShareMessageTemplates(previousTheme);
+  const nextDefaults = getDefaultShareMessageTemplates(nextTheme);
+
+  return {
+    en: templates.en === previousDefaults.en ? nextDefaults.en : templates.en,
+    pt: templates.pt === previousDefaults.pt ? nextDefaults.pt : templates.pt,
+    es: templates.es === previousDefaults.es ? nextDefaults.es : templates.es,
+    fr: templates.fr === previousDefaults.fr ? nextDefaults.fr : templates.fr,
+  };
+}
+
+export const DEFAULT_SHARE_MESSAGE_TEMPLATES = getDefaultShareMessageTemplates('secret-santa');
 
 export interface ShareMessageVariables {
   participant: string;
