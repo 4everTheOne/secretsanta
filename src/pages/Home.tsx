@@ -10,9 +10,8 @@ import { Participant, Rule } from '../types';
 import { Link } from 'react-router-dom';
 import { PostCard } from '../components/PostCard';
 import { Trans, useTranslation } from 'react-i18next';
-import { MenuItem } from '../components/SideMenu';
 import { PageTransition } from '../components/PageTransition';
-import { Code, Heart, Rows } from '@phosphor-icons/react';
+import { Code, Rows } from '@phosphor-icons/react';
 import { Settings } from '../components/Settings';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { Layout } from '../components/Layout';
@@ -103,13 +102,7 @@ export function Home() {
     setOpenSection('links');
   };
 
-  const menuItems = [
-    <div className="flex flex-col space-y-2 lg:flex-row lg:space-y-0 lg:space-x-2">
-      <MenuItem key={`sponsor`} to="https://github.com/sponsors/4everTheOne" icon={<Heart className={`text-red-700`} weight={`fill`}/>}>
-        {t(`home.sponsor`)}
-      </MenuItem>
-    </div>,
-  ];
+  const menuItems: React.ReactNode[] = [];
 
   const toggleViewButton = (
     <button
