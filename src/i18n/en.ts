@@ -98,7 +98,7 @@ export const en = {
     hintPlaceholder: 'Enter a hint about gift preferences (optional)',
   },
   groups: {
-    manageGroups: "Manage groups ({{count}})",
+    manageGroups: "Create or manage groups ({{count}})",
     title: "Groups and group rules",
     description: "Create reusable groups and set which group combinations can be paired.",
     namePlaceholder: "Group name",

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowsClockwise, UsersThree } from "@phosphor-icons/react";
+import { ArrowsClockwise, Plus, UsersThree } from "@phosphor-icons/react";
 import { GroupRestriction, Participant, ParticipantGroup } from '../types';
 import type { ConfigurationStep } from '../types';
 import { useTranslation } from 'react-i18next';
@@ -141,9 +141,10 @@ export function ParticipantsList({
             <button
               type="button"
               onClick={onManageGroups}
-              className="flex w-full items-center justify-center gap-2 rounded border border-gray-300 bg-white p-2 text-sm text-gray-700 hover:bg-gray-50"
+              className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-blue-700 bg-blue-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:border-blue-800 hover:bg-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
             >
-              <UsersThree size={18} weight="bold" />
+              <Plus size={18} weight="bold" />
+              <UsersThree size={20} weight="bold" />
               {t('groups.manageGroups', { count: groups.length })}
             </button>
           </div>

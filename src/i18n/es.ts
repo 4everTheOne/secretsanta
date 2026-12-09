@@ -98,7 +98,7 @@ export const es = {
         hintPlaceholder: 'Indica una pista sobre las preferencias de regalo (opcional)',
     },
     groups: {
-        manageGroups: "Gestionar grupos ({{count}})",
+        manageGroups: "Crear o gestionar grupos ({{count}})",
         title: "Grupos y reglas de grupo",
         description: "Crea grupos reutilizables y define qué combinaciones pueden emparejarse.",
         namePlaceholder: "Nombre del grupo",

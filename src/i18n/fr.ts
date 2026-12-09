@@ -100,7 +100,7 @@ export const fr: Translations = {
     hintPlaceholder: 'Entrez une indication sur le type de cadeau adapté à ce participant (optionnel)',
   },
   groups: {
-    manageGroups: "Gérer les groupes ({{count}})",
+    manageGroups: "Créer ou gérer des groupes ({{count}})",
     title: "Groupes et règles de groupe",
     description: "Créez des groupes réutilisables et définissez quelles combinaisons peuvent être associées.",
     namePlaceholder: "Nom du groupe",
