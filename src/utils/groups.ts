@@ -3,6 +3,24 @@ import { GroupRestriction, Participant, ParticipantGroup } from '../types';
 
 export type GroupNameError = 'groups.nameRequired' | 'groups.nameExists';
 
+export function getGroupPairingCombinationCounts(
+  groups: ParticipantGroup[],
+  restrictions: GroupRestriction[]
+): { blocked: number; total: number } {
+  const blocked = groups.reduce(
+    (count, giverGroup) =>
+      count + groups.filter(receiverGroup =>
+        restrictions.some(restriction =>
+          restriction.giverGroupId === giverGroup.id &&
+          restriction.receiverGroupId === receiverGroup.id
+        )
+      ).length,
+    0
+  );
+
+  return { blocked, total: groups.length ** 2 };
+}
+
 export function validateGroupName(
   name: string,
   groups: ParticipantGroup[]

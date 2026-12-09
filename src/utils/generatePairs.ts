@@ -65,17 +65,16 @@ export function isGroupPairAllowed(
   );
 }
 
-export function generatePairs(
+function getCandidateReceivers(
   participants: Record<string, Participant>,
   groupRestrictions: GroupRestriction[] = []
-): GeneratedPairs | null {
+): Map<string, Set<string>> | null {
   const participantIds = Object.keys(participants);
-  
+
   if (participantIds.length < 2) {
     return null;
   }
 
-  // Validate rules
   for (const participant of Object.values(participants)) {
     if (
       checkRules(participant.rules) ||
@@ -87,22 +86,17 @@ export function generatePairs(
     }
   }
 
-  // Initialize candidate receivers for each giver
-  const initialCandidateReceivers = new Map<string, Set<string>>();
-
+  const candidateReceiversByGiver = new Map<string, Set<string>>();
   for (const giverId of participantIds) {
     const giver = participants[giverId];
-    
-    // Start with all participants except self as potential receivers
+
     const candidates = new Set(participantIds.filter(id =>
       id !== giverId &&
       isGroupPairAllowed(giver, participants[id], groupRestrictions)
     ));
     
-    // Handle MUST rules
     const mustRule = giver.rules.find(r => r.type === 'must');
     if (mustRule) {
-      // If there's a MUST rule, this is the only possible receiver
       candidates.clear();
       const receiver = participants[mustRule.targetParticipantId];
       if (receiver && isGroupPairAllowed(giver, receiver, groupRestrictions)) {
@@ -115,7 +109,160 @@ export function generatePairs(
         .forEach(r => candidates.delete(r.targetParticipantId));
     }
 
-    initialCandidateReceivers.set(giverId, candidates);
+    candidateReceiversByGiver.set(giverId, candidates);
+  }
+
+  return candidateReceiversByGiver;
+}
+
+export function hasValidPairing(
+  participants: Record<string, Participant>,
+  groupRestrictions: GroupRestriction[] = []
+): boolean {
+  const candidateReceiversByGiver = getCandidateReceivers(participants, groupRestrictions);
+  if (!candidateReceiversByGiver) {
+    return false;
+  }
+
+  const giverIds = Array.from(candidateReceiversByGiver.keys()).sort(
+    (a, b) => candidateReceiversByGiver.get(a)!.size - candidateReceiversByGiver.get(b)!.size
+  );
+  const giverByReceiver = new Map<string, string>();
+
+  const canAssignReceiver = (giverId: string, visitedReceivers: Set<string>): boolean => {
+    for (const receiverId of candidateReceiversByGiver.get(giverId)!) {
+      if (visitedReceivers.has(receiverId)) {
+        continue;
+      }
+
+      visitedReceivers.add(receiverId);
+      const currentGiverId = giverByReceiver.get(receiverId);
+      if (currentGiverId === undefined || canAssignReceiver(currentGiverId, visitedReceivers)) {
+        giverByReceiver.set(receiverId, giverId);
+        return true;
+      }
+    }
+
+    return false;
+  };
+
+  return giverIds.every(giverId => canAssignReceiver(giverId, new Set()));
+}
+
+export function getParticipantsWithoutCandidateReceivers(
+  participants: Record<string, Participant>,
+  groupRestrictions: GroupRestriction[] = []
+): string[] {
+  const candidateReceiversByGiver = getCandidateReceivers(participants, groupRestrictions);
+  if (!candidateReceiversByGiver) {
+    return [];
+  }
+
+  return Array.from(candidateReceiversByGiver)
+    .filter(([, receivers]) => receivers.size === 0)
+    .map(([giverId]) => giverId);
+}
+
+export function getCandidateReceiverDiagnostics(
+  participants: Record<string, Participant>,
+  groupRestrictions: GroupRestriction[] = []
+): Array<{ giverId: string; receiverIds: string[] }> {
+  const candidateReceiversByGiver = getCandidateReceivers(participants, groupRestrictions);
+  if (!candidateReceiversByGiver) {
+    return [];
+  }
+
+  return Array.from(candidateReceiversByGiver, ([giverId, receivers]) => ({
+    giverId,
+    receiverIds: Array.from(receivers),
+  }));
+}
+
+export type ReceiverBlockReason =
+  | { type: 'group'; blockedPairs: GroupRestriction[] }
+  | { type: 'must'; requiredReceiverIds: string[] }
+  | { type: 'mustNot' };
+
+export function getBlockedReceiverDiagnostics(
+  participants: Record<string, Participant>,
+  groupRestrictions: GroupRestriction[] = []
+): Array<{
+  giverId: string;
+  blockedReceivers: Array<{ receiverId: string; reasons: ReceiverBlockReason[] }>;
+}> {
+  const participantIds = Object.keys(participants);
+
+  return participantIds.map(giverId => {
+    const giver = participants[giverId];
+    const giverGroupIds = giver.groupIds ?? [];
+    const mustRuleTargets = giver.rules
+      .filter(rule => rule.type === 'must')
+      .map(rule => rule.targetParticipantId);
+
+    const blockedReceivers = participantIds
+      .filter(receiverId => receiverId !== giverId)
+      .flatMap(receiverId => {
+        const receiver = participants[receiverId];
+        const receiverGroupIds = receiver.groupIds ?? [];
+        const groupPairs = giverGroupIds.flatMap(giverGroupId =>
+          receiverGroupIds.map(receiverGroupId => ({ giverGroupId, receiverGroupId }))
+        );
+        const blockedGroupPairs = groupPairs.filter(pair =>
+          groupRestrictions.some(restriction =>
+            restriction.giverGroupId === pair.giverGroupId &&
+            restriction.receiverGroupId === pair.receiverGroupId
+          )
+        );
+        const reasons: ReceiverBlockReason[] = [];
+
+        if (groupPairs.length > 0 && blockedGroupPairs.length === groupPairs.length) {
+          reasons.push({ type: 'group', blockedPairs: blockedGroupPairs });
+        }
+        if (mustRuleTargets.length > 0 && !mustRuleTargets.includes(receiverId)) {
+          reasons.push({ type: 'must', requiredReceiverIds: mustRuleTargets });
+        }
+        if (giver.rules.some(rule =>
+          rule.type === 'mustNot' && rule.targetParticipantId === receiverId
+        )) {
+          reasons.push({ type: 'mustNot' });
+        }
+
+        return reasons.length > 0 ? [{ receiverId, reasons }] : [];
+      });
+
+    return { giverId, blockedReceivers };
+  });
+}
+
+export function getSharedSoleReceiverBottlenecks(
+  diagnostics: Array<{ giverId: string; receiverIds: string[] }>
+): Array<{ receiverId: string; giverIds: string[] }> {
+  const giversBySoleReceiver = new Map<string, string[]>();
+
+  for (const { giverId, receiverIds } of diagnostics) {
+    if (receiverIds.length !== 1) {
+      continue;
+    }
+
+    const [receiverId] = receiverIds;
+    const givers = giversBySoleReceiver.get(receiverId) ?? [];
+    givers.push(giverId);
+    giversBySoleReceiver.set(receiverId, givers);
+  }
+
+  return Array.from(giversBySoleReceiver)
+    .filter(([, giverIds]) => giverIds.length > 1)
+    .map(([receiverId, giverIds]) => ({ receiverId, giverIds }));
+}
+
+export function generatePairs(
+  participants: Record<string, Participant>,
+  groupRestrictions: GroupRestriction[] = []
+): GeneratedPairs | null {
+  const participantIds = Object.keys(participants);
+  const initialCandidateReceivers = getCandidateReceivers(participants, groupRestrictions);
+  if (!initialCandidateReceivers) {
+    return null;
   }
 
   // Find next giver with fewest options

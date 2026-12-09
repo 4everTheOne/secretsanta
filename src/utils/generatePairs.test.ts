@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import * as fc from 'fast-check';
-import { GeneratedPairs, generateGenerationHash, generatePairs, isGroupPairAllowed } from './generatePairs';
+import {
+  GeneratedPairs,
+  getBlockedReceiverDiagnostics,
+  getCandidateReceiverDiagnostics,
+  generateGenerationHash,
+  generatePairs,
+  hasValidPairing,
+  getParticipantsWithoutCandidateReceivers,
+  getSharedSoleReceiverBottlenecks,
+  isGroupPairAllowed,
+} from './generatePairs';
 import { GroupRestriction, Participant, Rule } from '../types';
 import { parseParticipantsText, ParseSuccess } from './parseParticipants';
 
@@ -78,6 +88,131 @@ describe('generatePairs', () => {
     ];
 
     expect(generatePairs(participants, restrictions)).toBeNull();
+    expect(hasValidPairing(participants, restrictions)).toBe(false);
+    expect(hasValidPairing(participants)).toBe(true);
+  });
+
+  it('detects when each giver has an option but no complete assignment exists', () => {
+    const participants: Record<string, Participant> = {
+      Alex: {
+        id: 'Alex',
+        name: 'Alex',
+        rules: [{ type: 'must', targetParticipantId: 'Sam' }],
+      },
+      Sam: {
+        id: 'Sam',
+        name: 'Sam',
+        rules: [{ type: 'must', targetParticipantId: 'Jordan' }],
+      },
+      Jordan: {
+        id: 'Jordan',
+        name: 'Jordan',
+        rules: [{ type: 'must', targetParticipantId: 'Sam' }],
+      },
+    };
+
+    expect(hasValidPairing(participants)).toBe(false);
+    expect(getParticipantsWithoutCandidateReceivers(participants)).toEqual([]);
+  });
+
+  it('identifies participants with no eligible receivers', () => {
+    const participants: Record<string, Participant> = {
+      Alex: { id: 'Alex', name: 'Alex', groupIds: ['day-24'], rules: [] },
+      Sam: { id: 'Sam', name: 'Sam', groupIds: ['day-25'], rules: [] },
+    };
+    const restrictions: GroupRestriction[] = [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+      { giverGroupId: 'day-25', receiverGroupId: 'day-24' },
+    ];
+
+    expect(getParticipantsWithoutCandidateReceivers(participants, restrictions)).toEqual([
+      'Alex',
+      'Sam',
+    ]);
+  });
+
+  it('shows which receivers remain available for each participant', () => {
+    const participants: Record<string, Participant> = {
+      Alex: { id: 'Alex', name: 'Alex', groupIds: ['day-24'], rules: [] },
+      Sam: { id: 'Sam', name: 'Sam', groupIds: ['day-25'], rules: [] },
+      Jordan: { id: 'Jordan', name: 'Jordan', rules: [] },
+    };
+    const restrictions: GroupRestriction[] = [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+    ];
+
+    expect(getCandidateReceiverDiagnostics(participants, restrictions)).toEqual([
+      { giverId: 'Alex', receiverIds: ['Jordan'] },
+      { giverId: 'Sam', receiverIds: ['Alex', 'Jordan'] },
+      { giverId: 'Jordan', receiverIds: ['Alex', 'Sam'] },
+    ]);
+  });
+
+  it('explains blocked receiver options by group and individual rules', () => {
+    const participants: Record<string, Participant> = {
+      Alex: {
+        id: 'Alex',
+        name: 'Alex',
+        groupIds: ['day-24'],
+        rules: [{ type: 'mustNot', targetParticipantId: 'Sam' }],
+      },
+      Sam: {
+        id: 'Sam',
+        name: 'Sam',
+        groupIds: ['day-25'],
+        rules: [{ type: 'must', targetParticipantId: 'Jordan' }],
+      },
+      Jordan: { id: 'Jordan', name: 'Jordan', groupIds: ['day-25'], rules: [] },
+    };
+    const restrictions: GroupRestriction[] = [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+    ];
+
+    const diagnostics = getBlockedReceiverDiagnostics(participants, restrictions);
+
+    expect(diagnostics.find(({ giverId }) => giverId === 'Alex')).toEqual({
+      giverId: 'Alex',
+      blockedReceivers: [
+        {
+          receiverId: 'Sam',
+          reasons: [
+            {
+              type: 'group',
+              blockedPairs: [{ giverGroupId: 'day-24', receiverGroupId: 'day-25' }],
+            },
+            { type: 'mustNot' },
+          ],
+        },
+        {
+          receiverId: 'Jordan',
+          reasons: [
+            {
+              type: 'group',
+              blockedPairs: [{ giverGroupId: 'day-24', receiverGroupId: 'day-25' }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(diagnostics.find(({ giverId }) => giverId === 'Sam')).toEqual({
+      giverId: 'Sam',
+      blockedReceivers: [
+        {
+          receiverId: 'Alex',
+          reasons: [{ type: 'must', requiredReceiverIds: ['Jordan'] }],
+        },
+      ],
+    });
+  });
+
+  it('finds recipients who are the sole option for multiple givers', () => {
+    expect(getSharedSoleReceiverBottlenecks([
+      { giverId: 'Alex', receiverIds: ['Jordan'] },
+      { giverId: 'Sam', receiverIds: ['Jordan'] },
+      { giverId: 'Jordan', receiverIds: ['Alex', 'Sam'] },
+    ])).toEqual([
+      { receiverId: 'Jordan', giverIds: ['Alex', 'Sam'] },
+    ]);
   });
 
   it('allows a pairing when at least one group combination is permitted', () => {

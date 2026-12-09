@@ -1,11 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { GroupRestriction, Participant, ParticipantGroup } from '../types';
 import {
+  getGroupPairingCombinationCounts,
   removeGroupFromConfiguration,
   setGroupPairAllowed,
   setParticipantGroupMembership,
   validateGroupName,
 } from './groups';
+
+describe('getGroupPairingCombinationCounts', () => {
+  it('counts unique blocked directions in the matrix and all possible combinations', () => {
+    const groups: ParticipantGroup[] = [
+      { id: 'day-24', name: '24' },
+      { id: 'day-25', name: '25' },
+      { id: 'day-26', name: '26' },
+    ];
+    const restrictions: GroupRestriction[] = [
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+      { giverGroupId: 'day-25', receiverGroupId: 'day-24' },
+      { giverGroupId: 'day-24', receiverGroupId: 'day-25' },
+      { giverGroupId: 'removed-group', receiverGroupId: 'day-24' },
+    ];
+
+    expect(getGroupPairingCombinationCounts(groups, restrictions)).toEqual({
+      blocked: 2,
+      total: 9,
+    });
+  });
+});
 
 describe('validateGroupName', () => {
   const groups: ParticipantGroup[] = [{ id: 'group-1', name: 'Team' }];

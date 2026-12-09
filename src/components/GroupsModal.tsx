@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { GroupRestriction, Participant, ParticipantGroup } from '../types';
 import {
   removeGroupFromConfiguration,
+  getGroupPairingCombinationCounts,
   setGroupPairAllowed as updateGroupPairAllowed,
   validateGroupName,
 } from '../utils/groups';
@@ -50,6 +51,8 @@ export function GroupsModal({
   if (!isOpen) {
     return null;
   }
+
+  const groupPairingCombinationCounts = getGroupPairingCombinationCounts(groups, groupRestrictions);
 
   const addGroup = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -142,7 +145,18 @@ export function GroupsModal({
             <section>
               <h3 className="mb-1 font-semibold">{t('groups.compatibilityTitle')}</h3>
               <p className="mb-3 text-sm text-gray-600">{t('groups.compatibilityHelp')}</p>
-              <p className="mb-1 text-right text-xs text-gray-500">{t('groups.receiverGroup')}</p>
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-x-4">
+                <p
+                  aria-live="polite"
+                  className="rounded bg-blue-50 px-2 py-1 text-sm font-medium text-blue-900"
+                >
+                  {t('groups.blockedCombinations', {
+                    blocked: groupPairingCombinationCounts.blocked,
+                    total: groupPairingCombinationCounts.total,
+                  })}
+                </p>
+                <p className="ml-auto text-right text-xs text-gray-500">{t('groups.receiverGroup')}</p>
+              </div>
               <div className="overflow-x-auto rounded border">
                 <table className="min-w-full border-collapse text-sm">
                   <thead>

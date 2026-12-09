@@ -6,7 +6,17 @@ import { useTranslation } from 'react-i18next';
 import { ParticipantRow } from './ParticipantRow';
 import { ParticipantsTextView } from './ParticipantsTextView';
 import { produce } from 'immer';
-import { setParticipantGroupMembership } from '../utils/groups';
+import {
+  getBlockedReceiverDiagnostics,
+  getCandidateReceiverDiagnostics,
+  getParticipantsWithoutCandidateReceivers,
+  getSharedSoleReceiverBottlenecks,
+  hasValidPairing,
+} from '../utils/generatePairs';
+import {
+  getGroupPairingCombinationCounts,
+  setParticipantGroupMembership,
+} from '../utils/groups';
 
 type ParticipantsListStep = Extract<ConfigurationStep, 'participants' | 'groups' | 'rules' | 'review'>;
 
@@ -41,6 +51,7 @@ export function ParticipantsList({
     (count, participant) => count + participant.rules.length,
     0
   );
+  const groupPairingCombinationCounts = getGroupPairingCombinationCounts(groups, groupRestrictions);
   const groupMembershipSummaries = groups.map(group => ({
     groupName: group.name,
     members: participantValues
@@ -54,6 +65,33 @@ export function ParticipantsList({
       receiverName: participants[rule.targetParticipantId]?.name,
     }))
   );
+  const participantsWithoutCandidateReceivers = getParticipantsWithoutCandidateReceivers(
+    participants,
+    groupRestrictions
+  );
+  const hasValidAssignment = participantCount >= 2 && hasValidPairing(
+    participants,
+    groupRestrictions
+  );
+  const candidateReceiverDiagnostics = participantCount >= 2 && !hasValidAssignment
+    ? getCandidateReceiverDiagnostics(participants, groupRestrictions)
+    : [];
+  const blockedReceiverDiagnostics = participantCount >= 2 && !hasValidAssignment
+    ? getBlockedReceiverDiagnostics(participants, groupRestrictions)
+    : [];
+  const blockedReceiversByGiver = new Map(
+    blockedReceiverDiagnostics.map(({ giverId, blockedReceivers }) => [giverId, blockedReceivers])
+  );
+  const sharedSoleReceiverBottlenecks = getSharedSoleReceiverBottlenecks(
+    candidateReceiverDiagnostics
+  );
+  const problematicParticipantIds = new Set([
+    ...participantsWithoutCandidateReceivers,
+    ...sharedSoleReceiverBottlenecks.flatMap(({ receiverId, giverIds }) => [
+      receiverId,
+      ...giverIds,
+    ]),
+  ]);
   const participantsList = step === 'participants'
     ? [...participantValues, { id: nextParticipantId, name: '', rules: [] }]
     : participantValues;
@@ -159,7 +197,12 @@ export function ParticipantsList({
             </div>
             <div className="rounded bg-white p-3">
               <dt className="text-gray-500">{t('configuration.groupRestrictionCount')}</dt>
-              <dd className="text-lg font-semibold">{groupRestrictions.length}</dd>
+              <dd className="text-lg font-semibold">
+                {t('groups.blockedOfTotal', {
+                  blocked: groupPairingCombinationCounts.blocked,
+                  total: groupPairingCombinationCounts.total,
+                })}
+              </dd>
             </div>
             <div className="rounded bg-white p-3">
               <dt className="text-gray-500">{t('configuration.individualRuleCount')}</dt>
@@ -229,6 +272,184 @@ export function ParticipantsList({
             <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">
               {t('errors.needMoreParticipants')}
             </p>
+          )}
+          {participantCount >= 2 && !hasValidAssignment && (
+            <section role="alert" className="space-y-2 rounded bg-amber-50 p-3 text-sm text-amber-900">
+              <p>{t('errors.noValidAssignment')}</p>
+              {participantsWithoutCandidateReceivers.length > 0 ? (
+                <>
+                  <p>{t('configuration.noReceiverOptions')}</p>
+                  <ul className="list-disc pl-5">
+                    {participantsWithoutCandidateReceivers.map(participantId => (
+                      <li key={participantId}>
+                        <span className="rounded bg-red-100 px-2 py-0.5 font-semibold text-red-800">
+                          {participants[participantId].name.trim() || participantId}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p>{t('configuration.receiverOptionsConflict')}</p>
+              )}
+              {sharedSoleReceiverBottlenecks.length > 0 && (
+                <div className="space-y-2 rounded border border-amber-300 bg-white p-3">
+                  <p className="font-semibold">{t('configuration.sharedSoleReceiverTitle')}</p>
+                  {sharedSoleReceiverBottlenecks.map(({ receiverId, giverIds }) => (
+                    <p key={receiverId}>
+                      {t('configuration.sharedSoleReceiver', {
+                        givers: giverIds
+                          .map(giverId => participants[giverId].name.trim() || giverId)
+                          .join(', '),
+                        receiver: participants[receiverId].name.trim() || receiverId,
+                      })}
+                    </p>
+                  ))}
+                  {groups.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={onManageGroups}
+                      className="rounded border border-amber-400 px-2 py-1 font-medium hover:bg-amber-50"
+                    >
+                      {t('configuration.reviewGroupRules')}
+                    </button>
+                  )}
+                </div>
+              )}
+              {candidateReceiverDiagnostics.length > 0 ? (
+                <details className="rounded border border-amber-200 bg-white p-2">
+                  <summary className="cursor-pointer font-medium">
+                    {t('configuration.receiverOptionsDetails')}
+                  </summary>
+                  <p className="mt-2 text-gray-700">
+                    {t('configuration.receiverOptionsHelp')}
+                  </p>
+                  <ul className="mt-2 space-y-1 text-gray-800">
+                    {candidateReceiverDiagnostics.map(({ giverId, receiverIds }) => {
+                      const giverName = participants[giverId].name.trim() || giverId;
+                      const blockedReceivers = blockedReceiversByGiver.get(giverId) ?? [];
+                      const hasGroupBlocks = blockedReceivers.some(({ reasons }) =>
+                        reasons.some(reason => reason.type === 'group')
+                      );
+                      const hasIndividualBlocks = blockedReceivers.some(({ reasons }) =>
+                        reasons.some(reason => reason.type === 'must' || reason.type === 'mustNot')
+                      );
+
+                      return (
+                        <li key={giverId} className="rounded bg-gray-50 p-2">
+                          <section>
+                            <p className={`font-medium ${
+                              problematicParticipantIds.has(giverId) ? 'text-red-800' : ''
+                            }`}>
+                              {giverName}
+                            </p>
+                            <p className="mt-1 text-xs font-medium text-gray-600">
+                              {t('configuration.allowedReceivers')}
+                            </p>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {receiverIds.length > 0 ? (
+                                receiverIds.map(receiverId => (
+                                  <span
+                                    key={receiverId}
+                                    className={`rounded-full px-2 py-0.5 text-xs ${
+                                      problematicParticipantIds.has(receiverId)
+                                        ? 'bg-red-100 font-semibold text-red-800'
+                                        : 'bg-gray-200 text-gray-700'
+                                    }`}
+                                  >
+                                    {participants[receiverId].name.trim() || receiverId}
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="font-medium text-red-700">
+                                  {t('configuration.noAllowedReceivers')}
+                                </span>
+                              )}
+                            </div>
+                            {blockedReceivers.length > 0 && (
+                              <>
+                                <p className="mt-2 text-xs font-medium text-gray-600">
+                                  {t('configuration.blockedReceivers')}
+                                </p>
+                                <ul className="mt-1 space-y-2 text-sm">
+                                  {blockedReceivers.map(({ receiverId, reasons }) => (
+                                    <li key={receiverId} className="rounded border border-gray-200 bg-white p-2">
+                                      <p className={`font-medium ${
+                                        problematicParticipantIds.has(receiverId) ? 'text-red-800' : ''
+                                      }`}>
+                                        {participants[receiverId].name.trim() || receiverId}
+                                      </p>
+                                      <ul className="list-disc space-y-1 pl-5 text-gray-700">
+                                        {reasons.map((reason, index) => {
+                                          if (reason.type === 'group') {
+                                            return reason.blockedPairs.map(pair => (
+                                              <li key={`${pair.giverGroupId}-${pair.receiverGroupId}-${index}`}>
+                                                {t('configuration.groupCombinationBlocked', {
+                                                  giverGroup: groups.find(group => group.id === pair.giverGroupId)?.name
+                                                    || t('configuration.unknownGroup'),
+                                                  receiverGroup: groups.find(group => group.id === pair.receiverGroupId)?.name
+                                                    || t('configuration.unknownGroup'),
+                                                })}
+                                              </li>
+                                            ));
+                                          }
+
+                                          if (reason.type === 'must') {
+                                            return (
+                                              <li key={`must-${index}`}>
+                                                {t('configuration.mustRuleBlocksReceiver', {
+                                                  required: reason.requiredReceiverIds
+                                                    .map(id => participants[id]?.name || t('configuration.unknownParticipant'))
+                                                    .join(', '),
+                                                })}
+                                              </li>
+                                            );
+                                          }
+
+                                          return (
+                                            <li key={`must-not-${index}`}>
+                                              {t('configuration.mustNotRuleBlocksReceiver')}
+                                            </li>
+                                          );
+                                        })}
+                                      </ul>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </>
+                            )}
+                            {(hasGroupBlocks || hasIndividualBlocks) && (
+                              <div className="mt-2 flex flex-wrap gap-2">
+                                {hasGroupBlocks && (
+                                  <button
+                                    type="button"
+                                    onClick={onManageGroups}
+                                    className="rounded border border-gray-300 px-2 py-1 text-xs font-medium hover:bg-gray-100"
+                                  >
+                                    {t('configuration.reviewGroupRules')}
+                                  </button>
+                                )}
+                                {hasIndividualBlocks && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenRules(giverId)}
+                                    className="rounded border border-gray-300 px-2 py-1 text-xs font-medium hover:bg-gray-100"
+                                  >
+                                    {t('configuration.reviewIndividualRules', { name: giverName })}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                          </section>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </details>
+              ) : (
+                <p>{t('configuration.receiverOptionsUnavailable')}</p>
+              )}
+            </section>
           )}
           <button
             type="button"
