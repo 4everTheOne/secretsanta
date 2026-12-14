@@ -1,10 +1,9 @@
 import { useState, useEffect } from "react";
-import type { DragEvent } from "react";
-import { Link, LinkBreak, X } from "@phosphor-icons/react";
-import { Participant, Rule } from '../types';
+import type { Participant } from '../types';
 import { useTranslation } from 'react-i18next';
 import { produce } from "immer";
-import { addRuleToList } from '../utils/rules';
+import { getParticipantRuleSummary, setRuleForTarget } from '../utils/rules';
+import type { RuleSelection } from '../utils/rules';
 
 interface RulesModalProps {
   isOpen: boolean;
@@ -23,12 +22,15 @@ export function RulesModal({
 }: RulesModalProps) {
   const { t } = useTranslation();
   const participant = participants[participantId];
-  const [localRules, setLocalRules] = useState<Rule[]>(participant.rules);
+  const [localParticipants, setLocalParticipants] = useState(participants);
   const [localHint, setLocalHint] = useState<string>(participant.hint || '');
   const [selectedTargetId, setSelectedTargetId] = useState<string | null>(null);
-  const [activeDropZone, setActiveDropZone] = useState<Rule['type'] | null>(null);
   const [ruleFeedback, setRuleFeedback] = useState<
-    'rules.onlyOneMustRule' | 'rules.removeOtherRuleTypeFirst' | null
+    {
+      giverId: string;
+      receiverId: string;
+      key: 'rules.onlyOneMustRule' | 'rules.removeOtherRuleTypeFirst';
+    } | null
   >(null);
 
   useEffect(() => {
@@ -46,48 +48,38 @@ export function RulesModal({
     }
   }, [isOpen, onClose]);
 
-  const hasMustRule = localRules.some(rule => rule.type === 'must');
-  const hasMustNotRule = localRules.some(rule => rule.type === 'mustNot');
   const availableParticipants = Object.values(participants).filter(candidate =>
-    candidate.id !== participantId &&
-    !localRules.some(rule => rule.targetParticipantId === candidate.id)
+    candidate.id !== participantId
   );
 
-  const addRule = (type: Rule['type'], targetParticipantId: string) => {
-    const result = addRuleToList(localRules, type, targetParticipantId);
+  const setDirectionRule = (
+    giverId: string,
+    receiverId: string,
+    selection: RuleSelection
+  ) => {
+    const result = setRuleForTarget(
+      localParticipants[giverId].rules,
+      receiverId,
+      selection
+    );
     if (result.feedback) {
-      setRuleFeedback(result.feedback);
+      setRuleFeedback({ giverId, receiverId, key: result.feedback });
       return;
     }
 
-    if (!result.added) {
+    if (!result.changed) {
+      setRuleFeedback(null);
       return;
     }
 
-    setLocalRules(result.rules);
-    setSelectedTargetId(null);
+    setLocalParticipants(produce(localParticipants, draft => {
+      draft[giverId].rules = result.rules;
+    }));
     setRuleFeedback(null);
   };
 
-  const addSelectedRule = (type: Rule['type']) => {
-    if (selectedTargetId) {
-      addRule(type, selectedTargetId);
-    }
-  };
-
-  const handleDrop = (type: Rule['type'], event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    setActiveDropZone(null);
-    addRule(type, event.dataTransfer.getData('text/plain'));
-  };
-
-  const removeRule = (index: number) => {
-    setLocalRules(localRules.filter((_, i) => i !== index));
-  };
-
   const handleSave = () => {
-    onChangeParticipants(produce(participants, draft => {
-      draft[participantId].rules = localRules;
+    onChangeParticipants(produce(localParticipants, draft => {
       draft[participantId].hint = localHint || undefined;
     }));
     onClose();
@@ -96,70 +88,58 @@ export function RulesModal({
   if (!isOpen)
       return null;
 
-  const renderDropZone = (type: Rule['type']) => {
-    const isMust = type === 'must';
-    const rules = localRules
-      .map((rule, index) => ({ rule, index }))
-      .filter(({ rule }) => rule.type === type);
-    const isDisabled = isMust ? hasMustNotRule : hasMustRule;
-    const Icon = isMust ? Link : LinkBreak;
+  const renderRuleSelect = (giverId: string, receiverId: string) => {
+    const rule = localParticipants[giverId].rules.find(
+      candidate => candidate.targetParticipantId === receiverId
+    );
+    const selectionId = `rule-${giverId}-${receiverId}`;
+    const feedback = ruleFeedback?.giverId === giverId &&
+      ruleFeedback.receiverId === receiverId
+      ? ruleFeedback
+      : null;
 
     return (
-      <div
-        onDragOver={event => {
-          event.preventDefault();
-          setActiveDropZone(type);
-        }}
-        onDragLeave={() => setActiveDropZone(null)}
-        onDrop={event => handleDrop(type, event)}
-        className={`min-h-28 rounded-lg border-2 border-dashed p-3 transition-colors ${
-          activeDropZone === type
-            ? isMust ? 'border-blue-500 bg-blue-50' : 'border-red-500 bg-red-50'
-            : 'border-gray-300 bg-gray-50'
-        } ${isDisabled ? 'opacity-50' : ''}`}
-      >
-        <div className="mb-2 flex items-center gap-2 font-semibold text-gray-700">
-          <Icon size={18} />
-          {t(isMust ? 'rules.mustBePairedWith' : 'rules.mustNotBePairedWith')}
-        </div>
-
-        {rules.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {rules.map(({ rule, index }) => (
-              <span key={`${rule.targetParticipantId}-${index}`} className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-sm shadow-sm">
-                {participants[rule.targetParticipantId]?.name || t('rules.selectParticipant')}
-                <button
-                  type="button"
-                  onClick={() => removeRule(index)}
-                  className="rounded-full p-1 text-gray-500 hover:bg-gray-100 hover:text-red-600"
-                  aria-label={t('rules.removeRule')}
-                >
-                  <X size={14} weight="bold" />
-                </button>
-              </span>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-gray-500">{t('rules.dropPrompt')}</p>
-        )}
-
-        {selectedTargetId && (
-          <button
-            type="button"
-            onClick={() => addSelectedRule(type)}
-            disabled={isDisabled}
-            className={`mt-3 rounded px-3 py-1.5 text-sm text-white disabled:cursor-not-allowed disabled:bg-gray-400 ${
-              isMust ? 'bg-blue-600 hover:bg-blue-700' : 'bg-red-600 hover:bg-red-700'
-            }`}
+      <div>
+        <label className="sr-only" htmlFor={selectionId}>
+          {t('rules.matrixRuleLabel', {
+            giver: localParticipants[giverId].name,
+            receiver: localParticipants[receiverId].name,
+          })}
+        </label>
+        <select
+          id={selectionId}
+          value={rule?.type || 'none'}
+          aria-describedby={feedback ? `${selectionId}-error` : undefined}
+          onChange={event => {
+            const value = event.target.value;
+            const selection: RuleSelection = value === 'must' || value === 'mustNot'
+              ? value
+              : 'none';
+            setDirectionRule(giverId, receiverId, selection);
+          }}
+          className="w-full min-w-36 rounded border border-gray-300 bg-white p-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="none">{t('rules.noRestriction')}</option>
+          <option value="must">{t('rules.mustGive')}</option>
+          <option value="mustNot">{t('rules.mustNotGive')}</option>
+        </select>
+        {feedback && (
+          <p
+            id={`${selectionId}-error`}
+            role="alert"
+            className="mt-1 max-w-48 text-xs text-amber-800"
           >
-            {t(isMust ? 'rules.addSelectedMust' : 'rules.addSelectedMustNot', {
-              name: participants[selectedTargetId]?.name || '',
-            })}
-          </button>
+            {t(feedback.key)}
+          </p>
         )}
       </div>
     );
   };
+
+  const selectedTarget = selectedTargetId
+    ? participants[selectedTargetId]
+    : undefined;
+  const ruleSummary = getParticipantRuleSummary(localParticipants, participantId);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black bg-opacity-50 p-4">
@@ -167,6 +147,42 @@ export function RulesModal({
         <h2 className="mb-4 text-xl font-bold">
           {t('rules.title', { name: participant.name })}
         </h2>
+
+        <section
+          aria-live="polite"
+          className="mb-5 rounded-lg border border-blue-100 bg-blue-50 p-3"
+        >
+          <h3 className="mb-1 text-sm font-semibold text-blue-900">
+            {t('rules.summaryTitle')}
+          </h3>
+          {ruleSummary.mustGiveTo || ruleSummary.mustNotGiveTo.length > 0 ? (
+            <ul className="list-inside list-disc space-y-1 text-sm text-blue-900">
+              {ruleSummary.mustGiveTo && (
+                <li>
+                  {t('rules.summaryOnlyAllowed', {
+                    giver: participant.name,
+                    receiver: ruleSummary.mustGiveTo.name ||
+                      t('configuration.unknownParticipant'),
+                  })}
+                </li>
+              )}
+              {ruleSummary.mustNotGiveTo.length > 0 && (
+                <li>
+                  {t('rules.summaryCannotGive', {
+                    giver: participant.name,
+                    receivers: ruleSummary.mustNotGiveTo
+                      .map(target => target.name || t('configuration.unknownParticipant'))
+                      .join(', '),
+                  })}
+                </li>
+              )}
+            </ul>
+          ) : (
+            <p className="text-sm text-blue-900">
+              {t('rules.noRestrictionsSummary', { name: participant.name })}
+            </p>
+          )}
+        </section>
 
         <div className="mb-6">
           <label className="mb-2 block text-sm font-medium text-gray-700">
@@ -181,36 +197,21 @@ export function RulesModal({
           />
         </div>
 
-        <p className="mb-3 text-sm text-gray-600">{t('rules.dragHelp')}</p>
-        <div className="mb-6 space-y-3">
-          {renderDropZone('must')}
-          {renderDropZone('mustNot')}
-          {ruleFeedback && (
-            <p role="alert" className="rounded bg-amber-50 p-2 text-sm text-amber-800">
-              {t(ruleFeedback)}
-            </p>
-          )}
-        </div>
-
         <div className="mb-6">
           <h3 className="mb-2 text-sm font-semibold text-gray-700">{t('rules.availableParticipants')}</h3>
+          <p className="mb-3 text-sm text-gray-600">{t('rules.pairEditorHelp')}</p>
           {availableParticipants.length > 0 ? (
             <div className="flex flex-wrap gap-2">
               {availableParticipants.map(candidate => (
                 <button
                   key={candidate.id}
                   type="button"
-                  draggable
-                  onDragStart={event => {
-                    event.dataTransfer.setData('text/plain', candidate.id);
-                    event.dataTransfer.effectAllowed = 'copy';
-                  }}
                   onClick={() => {
                     setSelectedTargetId(selectedTargetId === candidate.id ? null : candidate.id);
                     setRuleFeedback(null);
                   }}
                   aria-pressed={selectedTargetId === candidate.id}
-                  className={`cursor-grab rounded-full border px-3 py-1.5 text-sm active:cursor-grabbing ${
+                  className={`rounded-full border px-3 py-1.5 text-sm ${
                     selectedTargetId === candidate.id
                       ? 'border-blue-600 bg-blue-100 text-blue-900'
                       : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-100'
@@ -224,6 +225,61 @@ export function RulesModal({
             <p className="text-sm text-gray-500">{t('rules.noAvailableParticipants')}</p>
           )}
         </div>
+
+        {selectedTarget && (
+          <section className="mb-6 rounded-lg border border-gray-200 bg-gray-50 p-3">
+            <h3 className="mb-1 text-sm font-semibold text-gray-800">
+              {t('rules.matrixTitle', {
+                first: participant.name,
+                second: selectedTarget.name,
+              })}
+            </h3>
+            <p className="mb-2 text-xs text-gray-600">{t('rules.matrixHelp')}</p>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[30rem] border-separate border-spacing-2 text-sm">
+                <caption className="sr-only">
+                  {t('rules.matrixTitle', {
+                    first: participant.name,
+                    second: selectedTarget.name,
+                  })}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" className="px-2 py-1 text-left font-medium text-gray-600">
+                      {t('rules.giver')}
+                    </th>
+                    <th scope="col" className="px-2 py-1 text-left font-medium text-gray-600">
+                      {t('rules.toParticipant', { name: participant.name })}
+                    </th>
+                    <th scope="col" className="px-2 py-1 text-left font-medium text-gray-600">
+                      {t('rules.toParticipant', { name: selectedTarget.name })}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-medium text-gray-800">
+                      {participant.name}
+                    </th>
+                    <td className="rounded bg-gray-100 px-2 py-1 text-center text-gray-400">
+                      <span aria-label={t('rules.selfPairNotAllowed', { name: participant.name })}>—</span>
+                    </td>
+                    <td>{renderRuleSelect(participantId, selectedTarget.id)}</td>
+                  </tr>
+                  <tr>
+                    <th scope="row" className="whitespace-nowrap px-2 py-1 text-left font-medium text-gray-800">
+                      {selectedTarget.name}
+                    </th>
+                    <td>{renderRuleSelect(selectedTarget.id, participantId)}</td>
+                    <td className="rounded bg-gray-100 px-2 py-1 text-center text-gray-400">
+                      <span aria-label={t('rules.selfPairNotAllowed', { name: selectedTarget.name })}>—</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
         <div className="flex justify-end gap-2">
           <button
