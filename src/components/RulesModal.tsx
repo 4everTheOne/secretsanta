@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { X } from "@phosphor-icons/react";
 import type { Participant } from '../types';
 import { useTranslation } from 'react-i18next';
 import { produce } from "immer";
@@ -78,6 +79,22 @@ export function RulesModal({
     setRuleFeedback(null);
   };
 
+  const removeRuleForTarget = (targetParticipantId: string) => {
+    setLocalParticipants(produce(localParticipants, draft => {
+      draft[participantId].rules = draft[participantId].rules.filter(
+        rule => rule.targetParticipantId !== targetParticipantId
+      );
+    }));
+    setRuleFeedback(null);
+  };
+
+  const clearRules = () => {
+    setLocalParticipants(produce(localParticipants, draft => {
+      draft[participantId].rules = [];
+    }));
+    setRuleFeedback(null);
+  };
+
   const handleSave = () => {
     onChangeParticipants(produce(localParticipants, draft => {
       draft[participantId].hint = localHint || undefined;
@@ -152,28 +169,77 @@ export function RulesModal({
           aria-live="polite"
           className="mb-5 rounded-lg border border-blue-100 bg-blue-50 p-3"
         >
-          <h3 className="mb-1 text-sm font-semibold text-blue-900">
-            {t('rules.summaryTitle')}
-          </h3>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-blue-900">
+              {t('rules.summaryTitle')}
+            </h3>
+            {(ruleSummary.mustGiveTo || ruleSummary.mustNotGiveTo.length > 0) && (
+              <button
+                type="button"
+                onClick={clearRules}
+                className="rounded px-1.5 py-0.5 text-xs font-medium text-blue-700 hover:bg-blue-100 hover:text-blue-900"
+              >
+                {t('rules.clearAll')}
+              </button>
+            )}
+          </div>
           {ruleSummary.mustGiveTo || ruleSummary.mustNotGiveTo.length > 0 ? (
             <ul className="list-inside list-disc space-y-1 text-sm text-blue-900">
               {ruleSummary.mustGiveTo && (
                 <li>
-                  {t('rules.summaryOnlyAllowed', {
-                    giver: participant.name,
-                    receiver: ruleSummary.mustGiveTo.name ||
-                      t('configuration.unknownParticipant'),
-                  })}
+                  <div className="flex items-start justify-between gap-2">
+                    <span>
+                      {t('rules.summaryOnlyAllowed', {
+                        giver: participant.name,
+                        receiver: ruleSummary.mustGiveTo.name ||
+                          t('configuration.unknownParticipant'),
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeRuleForTarget(ruleSummary.mustGiveTo!.participantId)}
+                      className="shrink-0 rounded p-0.5 text-blue-700 hover:bg-blue-200 hover:text-blue-900"
+                      aria-label={t('rules.removeRuleFor', {
+                        name: ruleSummary.mustGiveTo.name ||
+                          t('configuration.unknownParticipant'),
+                      })}
+                      title={t('rules.removeRuleFor', {
+                        name: ruleSummary.mustGiveTo.name ||
+                          t('configuration.unknownParticipant'),
+                      })}
+                    >
+                      <X size={14} weight="bold" aria-hidden="true" />
+                    </button>
+                  </div>
                 </li>
               )}
               {ruleSummary.mustNotGiveTo.length > 0 && (
                 <li>
-                  {t('rules.summaryCannotGive', {
-                    giver: participant.name,
-                    receivers: ruleSummary.mustNotGiveTo
-                      .map(target => target.name || t('configuration.unknownParticipant'))
-                      .join(', '),
-                  })}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span>{t('rules.summaryCannotGiveTo', { giver: participant.name })}</span>
+                    {ruleSummary.mustNotGiveTo.map(target => {
+                      const targetName = target.name ||
+                        t('configuration.unknownParticipant');
+
+                      return (
+                        <span
+                          key={target.participantId}
+                          className="inline-flex items-center gap-1 rounded-full bg-blue-100 py-0.5 pl-2 pr-1 text-xs font-medium text-blue-900"
+                        >
+                          {targetName}
+                          <button
+                            type="button"
+                            onClick={() => removeRuleForTarget(target.participantId)}
+                            className="rounded-full p-0.5 text-blue-700 hover:bg-blue-200 hover:text-blue-900"
+                            aria-label={t('rules.removeRuleFor', { name: targetName })}
+                            title={t('rules.removeRuleFor', { name: targetName })}
+                          >
+                            <X size={12} weight="bold" aria-hidden="true" />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
                 </li>
               )}
             </ul>
